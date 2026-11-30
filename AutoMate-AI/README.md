@@ -1,0 +1,48 @@
+# AutoMate AI dealership assistant
+
+A local staff console for independent used-car dealerships. It qualifies a buyer,
+shortlists up to three vehicles by price, saves a reply for owner review, and
+tracks approved follow-ups. Daily course exercises live in the sibling Day folders.
+
+## Run a demo on Windows
+
+From the repository root:
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r AutoMate-AI\requirements.txt
+cd AutoMate-AI
+..\.venv\Scripts\python.exe app.py new
+```
+
+Try buyer alias Ravi and enquiry “Manual petrol hatchback in Vizag within six lakh”.
+Enter 600000, Hatchback, Petrol, Manual and Vizag at the prompts. Leave timeline
+blank or enter a purchase window. Pick today for the follow-up date. The fictional
+November 30 snapshot returns DEMO-01. Read the draft and use the lead ID printed
+by the app in the following commands (the first lead has ID 1).
+
+```powershell
+..\.venv\Scripts\python.exe app.py review 1
+..\.venv\Scripts\python.exe app.py pipeline
+..\.venv\Scripts\python.exe app.py due
+..\.venv\Scripts\python.exe app.py done 1
+```
+
+Approval releases the draft for staff to copy. Staff handle delivery. The due list
+contains approved, unfinished follow-ups dated today or earlier. The SQLite file
+in the ignored local directory preserves drafts, decisions and follow-ups across
+sessions. Use this local single-staff demo with fictional enquiries.
+
+## Model-assisted intake and dealer inventory
+
+For AI extraction, set GROQ_API_KEY in a private .env beside app.py, then run
+`python app.py new --ai` with the environment active. This sends the enquiry text
+to Groq. Staff can correct each proposed field before matching. AUTOMATE_MODEL
+can override the default openai/gpt-oss-120b. Manual intake works offline.
+
+Use `python app.py new --inventory path/to/stock.csv` for a dealer-provided CSV
+following demo_inventory.csv. Supply whole-rupee prices and ISO dates. Matching
+uses the current date for supplied files and the labelled snapshot date for demo
+data. It skips unavailable, duplicate-ID, incomplete, future-dated and older-than-seven-day
+records. Budget is required. Body type, fuel, transmission and location are optional
+exact filters. Purchase timeline is recorded for staff. Confirm availability with
+the dealer before sharing the draft.

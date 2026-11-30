@@ -39,6 +39,11 @@ Never treat a model-generated answer as verified inventory data. A future connec
 
 ## Daily learning and implementation
 
+The standalone [AutoMate AI dealership assistant](AutoMate-AI/README.md) runs the
+enquiry, inventory matching, staff review and follow-up workflow. The daily
+folders contain the mentor's individual exercises, including the
+[Day 7 human approval practical](Day-07/README.md).
+
 ### Day 1 — LLM chatbot foundation
 
 Required source: `Day-01/task.py`  

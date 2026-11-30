@@ -1,0 +1,4 @@
+vehicle_id,make,model,variant,year,asking_price_inr,fuel_type,transmission,body_type,odometer_km,location,status,last_verified_at
+DEMO-01,Maruti Suzuki,Swift,VXI,2020,525000,Petrol,Manual,Hatchback,48000,Vizag,Available,2026-11-30
+DEMO-02,Honda,City,V,2021,895000,Petrol,Automatic,Sedan,39000,Vizag,Available,2026-11-29
+DEMO-03,Hyundai,Venue,S,2021,780000,Petrol,Manual,SUV,44000,Vizag,Sold,2026-11-30
