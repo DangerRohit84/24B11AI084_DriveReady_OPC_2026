@@ -3,7 +3,7 @@ import csv
 import json
 import os
 from collections import Counter
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -44,28 +44,31 @@ def model_suggestion(enquiry):
 def shortlist(path, needs, today):
     with path.open(encoding="utf-8-sig", newline="") as source:
         reader = csv.DictReader(source)
-        required = {"vehicle_id", "make", "model", "asking_price_inr", "status",
-                    "last_verified_at", "body_type", "fuel_type", "transmission", "location"}
-        if not required.issubset(reader.fieldnames or []):
-            raise ValueError("Inventory is missing required columns.")
-        rows = list(reader)
-    ids = Counter(row["vehicle_id"] for row in rows)
+        return match_rows(list(reader), reader.fieldnames, needs, today)
+
+
+def match_rows(rows, headers, needs, today):
+    required = {"vehicle_id", "make", "model", "asking_price_inr", "status",
+                "last_verified_at", "fuel_type", "transmission", "location"}
+    if not required.issubset(headers or []):
+        raise ValueError("Inventory is missing required columns.")
+    ids = Counter((row.get("vehicle_id") or "").strip().casefold() for row in rows)
     matches = []
     for row in rows:
         try:
             price = int(row["asking_price_inr"])
-            checked = date.fromisoformat(row["last_verified_at"])
-        except (ValueError, TypeError):
+            checked = datetime.fromisoformat(row["last_verified_at"].replace("Z", "+00:00")).date()
+        except (ValueError, TypeError, KeyError, AttributeError):
             continue
         if not all(row.get(field) and row[field].strip() for field in required):
             continue
-        if ids[row["vehicle_id"]] != 1 or row["status"].lower() != "available":
+        if ids[row["vehicle_id"].strip().casefold()] != 1 or row["status"].strip().lower() != "available":
             continue
         if not today - timedelta(days=7) <= checked <= today:
             continue
         if not 0 < price <= needs.budget_inr:
             continue
-        if any(getattr(needs, field).casefold() not in ("", row[field].strip().casefold())
+        if any(getattr(needs, field).casefold() not in ("", (row.get(field) or "").strip().casefold())
                for field in ("body_type", "fuel_type", "transmission", "location")):
             continue
         matches.append((price, row))

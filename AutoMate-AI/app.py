@@ -6,7 +6,8 @@ from pathlib import Path
 
 from openai import OpenAIError
 
-from agent import ROOT, Needs, draft_reply, encode_needs, model_suggestion, shortlist
+from agent import ROOT, Needs, draft_reply, encode_needs, model_suggestion
+from dealer_tools import inventory, emi, sync_approved
 
 
 def ask(label, default=""):
@@ -32,17 +33,19 @@ def intake(db, args):
         value = ask(field.replace("_", " "), getattr(needs, field))
         values[field] = "" if value == "-" else value
     needs = Needs(budget_inr=budget, **values)
-    snapshot = date.today() if args.inventory else date(2026, 11, 30)
-    path = args.inventory or ROOT / "demo_inventory.csv"
-    if not args.inventory:
-        print("Fictional inventory snapshot dated 2026-11-30.")
-    draft = draft_reply(shortlist(path, needs, snapshot))
+    matches, source = inventory(needs, args.inventory, args.sheet)
+    print(source)
+    draft = draft_reply(matches)
+    print(draft)
+    if ask("Has the buyer consented to storing this enquiry? Type yes").lower() != "yes":
+        print("Enquiry closed without saving.")
+        return
     follow_up = date.fromisoformat(ask("Follow-up date", str(date.today() + timedelta(days=1))))
     with db:
         lead = db.execute("INSERT INTO leads (name,enquiry,needs,draft,due,source) "
                           "VALUES (?,?,?,?,?,?)", (name, enquiry, encode_needs(needs),
-                          draft, str(follow_up), str(path))).lastrowid
-    print(f"Saved draft for lead {lead}.\n{draft}")
+                          draft, str(follow_up), source)).lastrowid
+    print(f"Saved draft for lead {lead}.")
     print(f"Staff review: python app.py review {lead}")
 
 
@@ -69,8 +72,19 @@ def main():
     commands = parser.add_subparsers(dest="command", required=True)
     new = commands.add_parser("new")
     new.add_argument("--ai", action="store_true", help="Send enquiry text to Groq for extraction")
-    new.add_argument("--inventory", type=Path)
+    chat_parser = commands.add_parser("chat")
+    for command in (new, chat_parser):
+        sources = command.add_mutually_exclusive_group()
+        sources.add_argument("--inventory", type=Path)
+        sources.add_argument("--sheet", action="store_true")
+    commands.add_parser("index-pdfs").add_argument("folder", type=Path)
+    commands.add_parser("policy").add_argument("question")
+    finance = commands.add_parser("emi")
+    for field in ("price", "down_payment", "annual_rate"):
+        finance.add_argument(field, type=float)
+    finance.add_argument("months", type=int)
     commands.add_parser("review").add_argument("id", type=int)
+    commands.add_parser("sync-lead").add_argument("id", type=int)
     commands.add_parser("pipeline")
     commands.add_parser("due")
     commands.add_parser("done").add_argument("id", type=int)
@@ -79,11 +93,27 @@ def main():
     db = sqlite3.connect(args.db)
     db.row_factory = sqlite3.Row
     try:
+        if args.command == "chat":
+            from advisor import chat
+            return chat(args.inventory, args.sheet)
+        if args.command == "emi":
+            print(emi(args.price, args.down_payment, args.annual_rate, args.months))
+            return
+        if args.command in {"index-pdfs", "policy"}:
+            from knowledge import index, evidence
+            if args.command == "index-pdfs":
+                print(index(args.folder))
+            else:
+                print("\n".join(evidence(args.question)) or "No relevant approved evidence found.")
+            return
         db.execute("""CREATE TABLE IF NOT EXISTS leads (
             id INTEGER PRIMARY KEY, name TEXT, enquiry TEXT, needs TEXT, draft TEXT,
             source TEXT, due TEXT, status TEXT DEFAULT 'pending', completed TEXT)""")
         if args.command == "new":
             intake(db, args)
+        elif args.command == "sync-lead":
+            consent = ask("Has the buyer consented to sharing this lead with the dealer's Google Sheet? Type yes")
+            print(sync_approved(db, args.id, consent.lower() == "yes"))
         elif args.command == "review":
             review(db, args.id)
         elif args.command == "done":
