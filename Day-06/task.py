@@ -11,7 +11,7 @@ from langgraph.graph import StateGraph, START, END
 from pydantic import BaseModel, Field
 
 MODEL_ID = os.getenv("AUTOMATE_MODEL", "openai/gpt-oss-20b")
-INVENTORY_FILE = Path("inventory_template.csv")
+INVENTORY_FILE = Path(__file__).with_name("inventory_template.csv")
 
 api_key = os.getenv("GROQ_API_KEY")
 if not api_key:
@@ -33,8 +33,8 @@ class IntentResult(BaseModel):
     """Allowed intent routes for the AutoMate AI graph."""
     intent: Literal["inventory", "faq", "other"] = Field(
         description=(
-            "inventory = asks about cars for sale, stock, matching vehicles, "
-            "or current dealer inventory. faq = dealership warranty, policy, "
+            "inventory = asks about cars for rent, stock, matching vehicles, "
+            "or current operator inventory. faq = rental warranty, policy, "
             "inspection, document or business-process question. other = greeting "
             "or general automotive question."
         )
@@ -52,7 +52,7 @@ def classify_node(state: AutoMateState) -> AutoMateState:
 
     prompt = (
         "Classify the message into exactly one of inventory, faq, other. "
-        "Use inventory for live dealer stock searches; faq for dealership policies "
+        "Use inventory for live operator stock searches; faq for rental policies "
         "and procedures; other for greetings or general automotive explanations. "
         "Return the structured intent only.\\n\\nMessage: " + question
     )
@@ -73,7 +73,7 @@ def route_by_intent(state: AutoMateState) -> Literal["inventory", "faq", "other"
 
 
 def inventory_node(state: AutoMateState) -> AutoMateState:
-    """Search authorised local dealership inventory using Python filters."""
+    """Search authorised local rental inventory using Python filters."""
     question = state.get("message", "").lower()
     if not INVENTORY_FILE.exists():
         return {
@@ -89,17 +89,11 @@ def inventory_node(state: AutoMateState) -> AutoMateState:
         return {
             "matches": [],
             "sources": ["inventory_template.csv"],
-            "reply": "The inventory is empty. Ask dealership staff to add current vehicle records.",
+            "reply": "The inventory is empty. Ask rental staff to add current vehicle records.",
         }
 
-    budget = None
-    match = re.search(r"(\d+(?:\.\d+)?)\s*lakh", question)
-    if match:
-        budget = int(float(match.group(1)) * 100000)
-    else:
-        match = re.search(r"(?:₹|rs\.?\s*)(\d{4,})", question)
-        if match:
-            budget = int(match.group(1))
+    match = re.search(r"(?:₹|rs\.?|inr|under|below)\s*(\d[\d,]*)", question)
+    budget = int(match.group(1).replace(",", "")) if match else None
 
     fuel = next((x for x in ["petrol", "diesel", "cng", "electric", "hybrid"] if x in question), "")
     transmission = next((x for x in ["automatic", "manual"] if x in question), "")
@@ -107,8 +101,8 @@ def inventory_node(state: AutoMateState) -> AutoMateState:
 
     specific_terms = [
         word for word in re.findall(r"[a-z0-9]+", question)
-        if len(word) > 3 and word not in {
-            "find", "show", "available", "under", "below", "with", "from",
+        if len(word) > 3 and word.isalpha() and word not in {
+            "rental", "rent", "daily", "rate", "hatchbacks", "suvs", "sedans", "automatics", "find", "show", "available", "under", "below", "with", "from",
             "cars", "car", "stock", "inventory", "price", "budget", "automatic",
             "manual", "petrol", "diesel", "electric", "vehicle", "vehicles",
             "hatchback", "sedan", "please", "have", "want"
@@ -120,10 +114,10 @@ def inventory_node(state: AutoMateState) -> AutoMateState:
         if str(row.get("status", "")).strip().upper() != "AVAILABLE":
             continue
         try:
-            price = int(float(row.get("asking_price_inr", 0)))
+            price = int(float(row.get("daily_rate_inr", 0)))
         except (ValueError, TypeError):
             continue
-        if budget is not None and price > budget:
+        if price <= 0 or (budget is not None and price > budget):
             continue
         if fuel and fuel not in str(row.get("fuel_type", "")).lower():
             continue
@@ -144,7 +138,7 @@ def inventory_node(state: AutoMateState) -> AutoMateState:
         return {
             "matches": [],
             "sources": ["inventory_template.csv"],
-            "reply": "No matching vehicle marked AVAILABLE was found in the inventory file. Please confirm with dealership staff.",
+            "reply": "No matching vehicle marked AVAILABLE was found in the inventory file. Please confirm with rental staff.",
         }
 
     lines = []
@@ -152,7 +146,7 @@ def inventory_node(state: AutoMateState) -> AutoMateState:
         lines.append(
             f"{row.get('vehicle_id')} | {row.get('year')} {row.get('make')} "
             f"{row.get('model')} {row.get('variant')} | "
-            f"₹{int(float(row.get('asking_price_inr', 0))):,} | "
+            f"₹{int(float(row.get('daily_rate_inr', 0))):,}/day | "
             f"{row.get('fuel_type')} | {row.get('transmission')} | "
             f"{row.get('body_type')} | {row.get('location')} | "
             f"Verified: {row.get('last_verified_at')}"
@@ -162,7 +156,7 @@ def inventory_node(state: AutoMateState) -> AutoMateState:
     prompt = (
         "You are AutoMate AI's inventory specialist. Answer only from these "
         "inventory rows. Never invent stock or details. Ask staff to reconfirm "
-        "availability before a visit.\\n\\nCustomer request: "
+        "the calendar for the requested dates.\\n\\nCustomer request: "
         + state.get("message", "") + "\\n\\nInventory rows:\\n" + evidence
     )
     answer = llm.invoke(prompt).content
@@ -173,26 +167,26 @@ def inventory_node(state: AutoMateState) -> AutoMateState:
     }
 
 
-DEALERSHIP_FAQ = [
-    "Inspection: buyers should arrange an independent mechanical inspection and review available service records.",
-    "Warranty: coverage is vehicle- and dealer-specific; never promise it unless an approved written warranty document confirms it.",
-    "Ownership transfer: requirements vary by jurisdiction; staff must check current official transport department requirements.",
-    "Availability: stock must be checked against the current inventory. An old advertisement does not prove availability.",
+RENTAL_FAQ = [
+    "Pickup: staff review the vehicle condition with the renter at handover.",
+    "Extensions: ask the operator to recheck the calendar before extending the trip.",
+    "Deposits: obtain the written terms for the selected vehicle before quoting a deposit.",
+    "Availability: a fleet listing alone cannot confirm availability for particular dates.",
 ]
 
 
 def faq_node(state: AutoMateState) -> AutoMateState:
-    """Answer dealership policy questions using approved reference facts."""
+    """Answer rental policy questions using approved reference facts."""
     prompt = (
-        "You are AutoMate AI's dealership FAQ specialist. Answer only from these "
+        "You are AutoMate AI's rental FAQ specialist. Answer only from these "
         "reference facts. If they do not answer the question, say the information "
         "is not in the available FAQ and ask the user to check with staff. Never "
         "invent policy or legal requirements. Respond only in English.\\n\\n"
-        + "\\n".join(DEALERSHIP_FAQ)
+        + "\\n".join(RENTAL_FAQ)
         + "\\n\\nQuestion: " + state.get("message", "")
     )
     answer = llm.invoke(prompt).content
-    return {"reply": str(answer), "sources": ["DEALERSHIP_FAQ in task.py"]}
+    return {"reply": str(answer), "sources": ["RENTAL_FAQ in task.py"]}
 
 
 def other_node(state: AutoMateState) -> AutoMateState:
@@ -200,7 +194,7 @@ def other_node(state: AutoMateState) -> AutoMateState:
     prompt = (
         "You are AutoMate AI, an English-only automotive assistant. Respond to "
         "greetings and general automotive questions. Do not claim live stock, "
-        "dealer CRM, or external service access. Do not invent current prices, "
+        "operator CRM, or external service access. Do not invent current prices, "
         "availability, mileage, ratings, warranty, or legal requirements. "
         "Be concise and neutral.\\n\\nUser: " + state.get("message", "")
     )
@@ -244,7 +238,7 @@ def chat(message: str) -> dict:
 
 def run_chat() -> None:
     """Run the interactive AutoMate AI graph."""
-    print("AutoMate AI — LangGraph Dealership Assistant")
+    print("AutoMate AI — LangGraph Rental Assistant")
     print("Routes: inventory, faq, other. Type exit to stop.")
     while True:
         message = input("\\nYou: ").strip()

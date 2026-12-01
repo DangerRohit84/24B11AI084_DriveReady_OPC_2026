@@ -1,6 +1,6 @@
 # Day 6 — AutoMate AI: Multi-Agent Orchestration with LangGraph
 
-This is our dealership-focused adaptation of the 28 November class. It demonstrates an intent classifier, specialist nodes, conditional edges, and shared graph state.
+This is our rental-focused adaptation of the 28 November class. It demonstrates an intent classifier, specialist nodes, conditional edges, and shared graph state.
 
 ## Graph design
 
@@ -24,7 +24,7 @@ The graph uses one model with separate specialist responsibilities. It is a foun
 
 ## Inventory data
 
-Add only authorised dealership records to inventory_template.csv. Only rows with status AVAILABLE are returned. The supplied file contains headers only, not fake stock.
+Add only authorised rental records to inventory_template.csv. Only rows with status AVAILABLE are returned. The supplied file contains headers only, not fake stock.
 
 ## Test
 
@@ -32,8 +32,8 @@ Use test.csv to check routing, stock filtering, policy answers, and fallback beh
 
 ## Limitations
 
-- Inventory comes from a local CSV, not Google Sheets or a live dealer system.
-- FAQ facts are demonstration references, not an official dealership policy.
+- Inventory comes from a local CSV, not Google Sheets or a live operator system.
+- FAQ facts are demonstration references, not an official rental policy.
 - No payment, messaging, booking, or persistent customer memory is connected.
 - All stock, price, warranty, legal, and vehicle-condition details require authorised verification.
 
