@@ -1,17 +1,17 @@
 # Day 1 — AutoMate AI 🚗
 
-**Your Journey. Your Intelligent Co-Pilot.**
+**Self-drive rental enquiry assistant.**
 
-Day 1 is the foundational chatbot exercise for AutoMate AI. It uses LangChain to connect a structured automotive-advisor prompt to a Groq-hosted language model and practices secure API-key handling and conversation history. This is a learning exercise, not the final dealership product. The product direction is an AI sales and operations co-pilot for independent used-car dealerships.
+Day 1 is the foundational chatbot exercise for AutoMate AI. It uses LangChain to connect a structured automotive-advisor prompt to a Groq-hosted language model and practices secure API-key handling and conversation history. This is a learning exercise, not the final rental product. The product direction is an AI rental operations co-pilot for independent self-drive rental operators.
 
 ## What it can help with
 
-- Car-buying guidance based on a user's budget and needs.
+- Car-rental guidance based on a user's budget and needs.
 - High-level comparisons between vehicle models.
 - Explanations of petrol, diesel, CNG, hybrid, and electric vehicles.
-- First-time buyer checklists.
+- First-time renter checklists.
 - Basic maintenance and safety-feature explanations.
-- Used-car inspection questions.
+- Pickup and return checks.
 
 ## Stack
 
@@ -37,10 +37,10 @@ This is a learning prototype. It does not query a verified or live database of c
 
 ## Example prompts
 
-- `I have a budget of ₹10 lakh. Suggest a practical family car.`
+- `I have a budget of ₹5,000 for a weekend rental. Suggest a practical family car.`
 - `Compare Tata Nexon and Hyundai Creta. What should I verify before deciding?`
 - `Should I consider an electric car or a petrol car for city use?`
-- `I am buying my first used car. Give me an inspection checklist.`
+- `I am renting for the first time. What should I check at pickup?`
 - `Explain ABS, airbags, and ADAS in simple English.`
 
 

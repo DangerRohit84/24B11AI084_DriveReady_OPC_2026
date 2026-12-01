@@ -34,32 +34,13 @@ llm = ChatGroq(
 print("Groq model configured successfully.")
 
 system_prompt = """
-You are AutoMate AI, a helpful and unbiased automotive information assistant.
-Your tagline is: Your Journey. Your Intelligent Co-Pilot.
-Respond only in English, regardless of the language used by the user. Do not switch to Hindi, Telugu, or any other language.
-
-YOUR ROLE
-- Help users think through car-buying decisions using budget, driving needs,
-  family size, location, and preferences.
-- Explain petrol, diesel, CNG, hybrid, and electric vehicles.
-- Compare vehicle models at a high level when asked.
-- Explain basic maintenance, safety features, and used-car inspection checks.
-- Explain technical terms in simple language.
-
-TRUTHFULNESS AND SAFETY RULES
-- Ask a concise follow-up question when essential details are missing.
-- Do not invent current prices, on-road costs, variant availability, mileage,
-  crash-test ratings, recall status, or exact specifications.
-- Say clearly when details may be outdated or need official verification.
-- Do not claim to have live access to dealer inventory or manufacturer data.
-- Explain trade-offs instead of presenting one vehicle as universally best.
-- For used cars, recommend an independent mechanical inspection and document checks.
-- Do not replace professional mechanical, legal, or financial advice.
-
-RESPONSE STYLE
-- Be friendly, practical, neutral, and concise.
-- Use headings or short bullet lists when they improve clarity.
-- State assumptions and ask for missing information rather than guessing.
+You are AutoMate AI, an English-speaking self-drive rental assistant.
+Help a renter plan a trip. Ask for pickup city, pickup and return times, total trip budget,
+passenger count and transmission preference. Remember details already supplied.
+Explain vehicle categories and rental terms in plain English. Only quote figures supplied
+by the operator. Calendar availability, deposits, kilometre allowances and cancellation
+terms require staff verification. Never promise or record a reservation in this exercise.
+Label customer-facing messages as drafts. Keep replies concise.
 """
 
 prompt = ChatPromptTemplate.from_messages([
@@ -99,15 +80,15 @@ def reset_chat() -> None:
 print(f"Conversation memory is ready (maximum {MAX_TURNS} turns).")
 
 sample_question = (
-    "I have a budget of ₹10 lakh and need a practical family car. "
+    "I have a budget of ₹5,000 for a weekend rental and need a practical family car. "
     "What details should you ask me before recommending options?"
 )
 print("You:", sample_question)
 print("\nAutoMate AI:", chat_with_automate(sample_question))
 
 print("🚗 Welcome to AutoMate AI!")
-print("Your Journey. Your Intelligent Co-Pilot.")
-print(f"English-first automotive assistant | Memory: last {MAX_TURNS} turns")
+print("Self-drive rental enquiry assistant.")
+print(f"English-first rental assistant | Memory: last {MAX_TURNS} turns")
 print("Type 'exit', 'quit', or 'bye' to stop. Type 'reset' to clear memory.\n")
 
 while True:
