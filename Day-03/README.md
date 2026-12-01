@@ -1,6 +1,6 @@
-# Day 3 — AutoMate AI: First Basic Dealership Assistant Agent
+# Day 3 — AutoMate AI: First Basic Rental Assistant Agent
 
-Day 3 turns the Day 1–2 chatbot foundation into a basic LangChain agent and aligns its instructions with the product direction: an AI sales and operations assistant for independent used-car dealerships.
+Day 3 turns the Day 1–2 chatbot foundation into a basic LangChain agent and aligns its instructions with the product direction: an AI rental operations assistant for independent self-drive rental operators.
 
 This follows the class demonstration using `create_agent` with a model and system prompt, but **no external tools connected yet**. Google Sheets, Telegram, inventory lookup, and messaging integrations are later development steps.
 
@@ -15,11 +15,11 @@ This follows the class demonstration using `create_agent` with a model and syste
 - Ten test scenarios with expected keyword groups.
 - Reviewing failures, improving instructions, and rerunning all tests.
 
-## AutoMate AI dealership scenario
+## AutoMate AI rental scenario
 
-The agent helps dealership staff understand customer enquiries, collect buyer requirements, prepare draft replies, and think through lead-management workflows.
+The agent helps rental staff understand customer enquiries, collect renter requirements, prepare draft replies, and think through lead-management workflows.
 
-It does **not** access live inventory, Google Sheets, CRM, or messaging services in this exercise. It cannot confirm availability, change stock, contact buyers, or send messages. It must clearly state when dealership records need staff verification.
+It does **not** access live inventory, Google Sheets, CRM, or messaging services in this exercise. It cannot confirm availability, change stock, contact renters, or send messages. It must clearly state when rental records need staff verification.
 
 ## Run in Google Colab
 
@@ -42,7 +42,7 @@ The CSV uses expected keyword groups as a first-pass screen. A keyword match doe
 
 - `task.py` — required Python source file.
 - `README.md` — task and implementation documentation.
-- `test.csv` — ten dealership-assistant evaluation scenarios.
+- `test.csv` — ten rental-assistant evaluation scenarios.
 - `AutoMate_AI_Day_03.ipynb` — optional interactive Colab notebook.
 
 ## Stack
