@@ -4,6 +4,15 @@ The rental operator console turns a trip enquiry into a fleet shortlist, a rupee
 
 ## Try a booking
 
+For the Day 8 supervisor workflow, run
+`.\.venv\Scripts\python.exe AutoMate-AI\app.py team` from the repository root.
+Enter `rates` for support, `rent` for guided booking or `promo weekend rentals`
+for a marketing draft. Staff review the quote before confirming. Approval checks
+the existing SQLite calendar and generates a base-hire invoice. Use `review ID`
+to resume a pending request and `invoice ID` to reprint an approved booking.
+Add `--ai` after `team` to prefill trip fields from a free-form rent command.
+Route decisions are logged in the project's ignored local directory.
+
 To see a complete example with no typing, run this from the repository root:
 
 ```powershell

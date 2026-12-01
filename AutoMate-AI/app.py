@@ -37,11 +37,11 @@ def demo(db):
     print("Second renter, same dates. Available:", ", ".join(row["model"] for row in remaining))
 
 
-def intake(db, ai=False):
+def intake(db, ai=False, message=None):
     defaults = {}
     if ai:
         from rental_intake import extract
-        defaults = extract(input("Renter enquiry: "))
+        defaults = extract(message or input("Renter enquiry: "))
 
     def field(label, key):
         value = defaults.get(key)
@@ -73,6 +73,7 @@ def intake(db, ai=False):
     alias = input("Renter alias for the request: ")
     number = request(db, alias, chosen, pickup, dropoff)
     print(f"Request #{number} pending owner review.")
+    return number
 
 
 def main():
@@ -81,6 +82,8 @@ def main():
     cmds = parser.add_subparsers(dest="action", required=True)
     new = cmds.add_parser("new")
     new.add_argument("--ai", action="store_true", help="Extract trip preferences using Groq")
+    team = cmds.add_parser("team", help="Open the Day 8 rental staff console")
+    team.add_argument("--ai", action="store_true", help="Use Groq to prefill rental requests")
     cmds.add_parser("bookings")
     cmds.add_parser("demo", help="Walk through a fictional weekend booking in memory")
     for name in ["approve", "decline"]:
@@ -93,6 +96,9 @@ def main():
     try:
         if args.action == "demo":
             demo(db)
+        elif args.action == "team":
+            from rental_team import run
+            run(db, intake, args.ai)
         elif args.action == "new":
             intake(db, args.ai)
         elif args.action == "bookings":
