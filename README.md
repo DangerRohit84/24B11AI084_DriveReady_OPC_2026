@@ -4,7 +4,7 @@ AutoMate AI is a self-drive rental assistant for a local operator. It checks tri
 
 ## Daily learning and implementation
 
-This repository also holds the Drive Ready OPC daily submissions. Earlier exercises and planning documents use the original dealership project. The [dealership prototype](AutoMate-AI/DEALERSHIP.md) is available for those exercises.
+This repository also holds the Drive Ready OPC daily submissions. Days 1–7 apply the course exercises to self-drive rentals. The original [dealership prototype](AutoMate-AI/DEALERSHIP.md) and its planning documents are retained for reference.
 
 ### Day 1 — LLM chatbot foundation
 
@@ -26,30 +26,30 @@ Required source: `Day-03/task.py`
 Test data: `Day-03/test.csv`  
 Optional Colab notebook: `Day-03/AutoMate_AI_Day_03.ipynb`
 
-Create the first basic agent, understand brain/instructions/tools/memory and the ReAct loop, and test ten dealership-assistant scenarios. This first agent has no external tools yet.
+Create the first basic agent, understand brain/instructions/tools/memory and the ReAct loop, and test ten rental-assistant scenarios. This first agent has no external tools yet.
 
-### Day 4 — Dealership agent with tools and Google Sheets
+### Day 4 — Rental agent with tools and Google Sheets
 
 Required source: `Day-04/task.py`  
 Test prompts: `Day-04/test.csv`  
 Implementation guide: `Day-04/README.md`
 
-- Connect a LangChain agent to a dealership-owned Google Sheets workbook.
+- Connect a LangChain agent to a rental operator’s Google Sheets workbook.
 - Search available vehicle inventory using `search_inventory`.
-- Calculate estimated vehicle-loan EMI with deterministic Python using `calculate_vehicle_emi`.
+- Calculate base rental quotes from the daily rate and trip duration.
 - Validate customer enquiries with Pydantic and save consented leads using `save_qualified_lead`.
 - Handle API rate limits and connection failures.
 
 **Day 4 scope:** Google Sheets inventory lookup and lead logging are included. Customer messaging, vehicle booking, payment, live market data, and vehicle-condition verification are not connected.
 
-### Day 5 — Thread memory and dealership-document RAG
+### Day 5 — Thread memory and rental-document RAG
 
 Required source: `Day-05/task.py`  
 Test prompts: `Day-05/test.csv`  
 Implementation guide: `Day-05/README.md`
 
 - Separate conversation histories using LangGraph thread IDs and an in-memory checkpointer.
-- Upload authorised dealership PDFs, split them into overlapping chunks, and embed them.
+- Upload authorised rental PDFs, split them into overlapping chunks, and embed them.
 - Store and retrieve vectors with Chroma.
 - Use RAG to answer from the uploaded documents, cite source pages, and decline unsupported questions.
 - Test cross-thread isolation and document-grounded answers.
@@ -66,11 +66,15 @@ Implementation guide: `Day-06/README.md`
 - Use structured LLM intent classification to route messages into `inventory`, `faq`, or `other`.
 - Connect classifier and specialist nodes with LangGraph conditional edges.
 - Pass the message, detected intent, reply, sources, and inventory matches through shared graph state.
-- Search locally authorised dealership CSV records with deterministic Python filtering.
+- Search locally authorised rental CSV records with deterministic Python filtering.
 
-**Day 6 scope:** a foundational routed graph with one configured LLM and specialist nodes. It is not yet a production multi-agent system. Inventory is a local CSV; FAQ content is sample reference material. No live dealer system or customer messaging is connected.
+**Day 6 scope:** a foundational routed graph with one configured LLM and specialist nodes. It is not yet a production multi-agent system. Inventory is a local CSV; FAQ content is sample reference material. No live booking calendar or customer messaging is connected.
 
-## Product documentation
+### Day 7 — Owner approval for a rental request
+
+[Run the Day 7 exercise](Day-07/README.md) to quote a trip, pause for owner review and save approved requests to CSV.
+
+## Original dealership planning documents
 
 - [Product vision](docs/PRODUCT_VISION.md)
 - [Business model](docs/BUSINESS_MODEL.md)

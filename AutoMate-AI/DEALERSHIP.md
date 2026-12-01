@@ -79,7 +79,7 @@ For Sheets, supply `AUTOMATE_SHEET_ID` and `GOOGLE_APPLICATION_CREDENTIALS`
 (a path to a private service-account JSON outside the repository) in the local
 `.env`. Share the workbook with the service account. Inventory lookup needs
 read access. Lead export needs write access. Use the Inventory and Leads headers
-from [the Day 4 exercise](../Day-04/README.md). Inventory also accepts a
+from [the Day 4 exercise](https://github.com/DangerRohit84/24B11AI084_DriveReady_OPC_2026/blob/5878ad7/Day-04/README.md). Inventory also accepts a
 `body_type` column, required for a positive body-type match.
 
 ```powershell
