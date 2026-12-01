@@ -2,24 +2,24 @@ import csv
 from datetime import date
 from pathlib import Path
 
-PRICES = {"plum cake": 500, "chocolate cake": 650, "cupcake": 80}
-ORDERS = Path(__file__).parent / "data" / "orders.csv"
+DAILY_RATES = {"swift": 2100, "grand i10": 2350, "ertiga": 3200}
+REQUESTS = Path(__file__).parent / "data" / "approved_requests.csv"
 
 
-def parse_order(message):
-    name, item, quantity, day = (part.strip() for part in message.split(","))
-    item = item.lower()
-    quantity = int(quantity)
-    if not name or item not in PRICES or quantity < 1:
-        raise ValueError("Check customer, menu item and quantity.")
-    return dict(name=name, item=item, quantity=quantity,
-                date=date.fromisoformat(day).isoformat(), total=quantity * PRICES[item])
+def parse_request(message):
+    name, car, days, day = (part.strip() for part in message.split(","))
+    car = car.lower()
+    days = int(days)
+    if not name or car not in DAILY_RATES or days < 1:
+        raise ValueError("Check customer, car model and days.")
+    return dict(name=name, car=car, days=days,
+                date=date.fromisoformat(day).isoformat(), total=days * DAILY_RATES[car])
 
 
-def save_order(order):
-    ORDERS.parent.mkdir(exist_ok=True)
-    with ORDERS.open("a+", newline="", encoding="utf-8") as output:
-        writer = csv.DictWriter(output, fieldnames=list(order))
+def save_request(request):
+    REQUESTS.parent.mkdir(exist_ok=True)
+    with REQUESTS.open("a+", newline="", encoding="utf-8") as output:
+        writer = csv.DictWriter(output, fieldnames=list(request))
         if output.tell() == 0:
             writer.writeheader()
-        writer.writerow(order)
+        writer.writerow(request)

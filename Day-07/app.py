@@ -3,13 +3,13 @@ from uuid import uuid4
 from langgraph.types import Command
 
 from graph import graph
-from tools import PRICES
+from tools import DAILY_RATES
 
 
 def main():
-    print("Menu (INR):", PRICES)
+    print("Demo daily rates (INR):", DAILY_RATES)
     while True:
-        message = input("Name, item, quantity, YYYY-MM-DD (or quit): ").strip()
+        message = input("Name, car, days, YYYY-MM-DD (or quit): ").strip()
         if message.lower() == "quit":
             return
         config = {"configurable": {"thread_id": str(uuid4())}}

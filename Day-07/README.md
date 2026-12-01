@@ -24,11 +24,11 @@ The check runs locally and makes zero API requests. Run the same command again
 after reopening the terminal to verify the environment is reusable.
 
 
-## Daily practical: owner approval
+## Rental request approval
 
 Run `.\.venv\Scripts\python.exe Day-07\task.py` from the repository root.
-Try `Ravi, plum cake, 3, 2026-12-01`. Sales calculates INR 1500. The graph
-pauses with an in-memory checkpoint and resumes the same thread after the owner
-answers. Only an explicit yes writes the order to `data/orders.csv`. Try no,
-then a malformed order, and check that neither adds a row. Enter quit to exit.
-This fixed-format classroom exercise runs offline.
+Enter `Ravi, Swift, 2, 2026-12-18` for a two-day request at INR 2100 per day.
+Sales calculates INR 4200. LangGraph pauses for the owner and resumes the same
+thread with the decision. Only yes appends the approved request to
+`data/approved_requests.csv`. Try no and a malformed request, then quit.
+This exercise records approval. The standalone app also checks calendar conflicts.
