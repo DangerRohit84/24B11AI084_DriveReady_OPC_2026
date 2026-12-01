@@ -41,6 +41,10 @@ and Google Sheets as topics for the following session.
 
 ## Classroom verification
 
+Run the seven routing and approval scenarios from the repository root with
+`.\.venv\Scripts\python.exe -m unittest discover -s Day-08`. The test checks
+the invoice writer boundary with a test double so it can run without credentials.
+
 The updated files announced in class were `app.py`, `team.py`, `agents.py`
 and `tools.py`. Keep the local Groq key private. Once the files are available,
 exercise the FAQ, incomplete order, approved order, declined order and
