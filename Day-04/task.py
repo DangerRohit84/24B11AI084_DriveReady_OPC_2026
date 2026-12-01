@@ -1,4 +1,4 @@
-"""AutoMate AI Day 4 — Dealership tools with Google Sheets."""
+"""AutoMate AI Day 4 — Rental tools with Google Sheets."""
 
 import os
 import re
@@ -15,7 +15,7 @@ from langchain_groq import ChatGroq
 from pydantic import BaseModel, Field, ValidationError
 
 MODEL_ID = "openai/gpt-oss-20b"
-SPREADSHEET_NAME = "AutoMate AI - Dealership CRM"
+SPREADSHEET_NAME = "AutoMate AI - Rental CRM"
 MAX_HISTORY_TURNS = 8
 MAX_RETRIES = 3
 
@@ -56,14 +56,14 @@ def get_or_create_worksheet(book, title, headers):
 
 
 INVENTORY_HEADERS = [
-    "vehicle_id", "make", "model", "variant", "year", "asking_price_inr",
+    "vehicle_id", "make", "model", "variant", "year", "daily_rate_inr",
     "fuel_type", "transmission", "odometer_km", "location", "status",
     "last_verified_at"
 ]
 LEAD_HEADERS = [
     "lead_id", "created_at_utc", "customer_name", "contact", "budget_max_inr",
     "preferred_vehicle", "fuel_preference", "transmission_preference",
-    "location", "purchase_timeline", "notes", "consent_confirmed"
+    "location", "trip_dates", "notes", "consent_confirmed"
 ]
 
 spreadsheet = get_or_create_spreadsheet(google_client, SPREADSHEET_NAME)
@@ -73,11 +73,11 @@ inventory_sheet = get_or_create_worksheet(
 leads_sheet = get_or_create_worksheet(spreadsheet, "Leads", LEAD_HEADERS)
 
 print("AutoMate AI workbook:", spreadsheet.url)
-print("Add real, dealership-authorised stock rows to the Inventory worksheet.")
+print("Add real, rental-authorised stock rows to the Inventory worksheet.")
 
 
 class LeadRecord(BaseModel):
-    """Validated data required to save a dealership enquiry."""
+    """Validated data required to save a rental enquiry."""
 
     customer_name: str = Field(min_length=1, max_length=100)
     contact: str = Field(default="Not provided", max_length=120)
@@ -86,7 +86,7 @@ class LeadRecord(BaseModel):
     fuel_preference: str = Field(default="No preference", max_length=40)
     transmission_preference: str = Field(default="No preference", max_length=40)
     location: str = Field(default="Not provided", max_length=120)
-    purchase_timeline: str = Field(default="Not provided", max_length=80)
+    trip_dates: str = Field(default="Not provided", max_length=80)
     notes: str = Field(default="", max_length=1000)
     consent_confirmed: bool
 
@@ -100,11 +100,11 @@ def search_inventory(
     location: str = "",
     max_results: int = 5,
 ) -> str:
-    """Search current dealership inventory in Google Sheets.
+    """Search current rental inventory in Google Sheets.
 
     Args:
         search_text: Make, model, variant, or keyword to search.
-        max_price_inr: Optional maximum asking price in rupees.
+        max_price_inr: Optional maximum daily rental rate in rupees.
         fuel_type: Optional fuel filter, for example petrol or diesel.
         transmission: Optional transmission filter, for example manual or automatic.
         location: Optional city or location filter.
@@ -117,17 +117,17 @@ def search_inventory(
     try:
         rows = inventory_sheet.get_all_records()
         if not rows:
-            return "Inventory is empty. Ask dealership staff to add vehicle records."
+            return "Inventory is empty. Ask rental staff to add vehicle records."
         terms = [x for x in search_text.lower().split() if x]
         matches = []
         for row in rows:
             if str(row.get("status", "")).strip().upper() != "AVAILABLE":
                 continue
             try:
-                price = int(float(row.get("asking_price_inr", 0)))
+                price = int(float(row.get("daily_rate_inr", 0)))
             except (TypeError, ValueError):
                 continue
-            if max_price_inr is not None and price > max_price_inr:
+            if price <= 0 or (max_price_inr is not None and price > max_price_inr):
                 continue
             searchable = " ".join(
                 str(row.get(k, "")) for k in
@@ -151,7 +151,7 @@ def search_inventory(
             output.append(
                 f"ID {row.get('vehicle_id')} | {row.get('year')} "
                 f"{row.get('make')} {row.get('model')} {row.get('variant')} | "
-                f"₹{int(float(row.get('asking_price_inr', 0))):,} | "
+                f"₹{int(float(row.get('daily_rate_inr', 0))):,}/day | "
                 f"{row.get('fuel_type')} | {row.get('transmission')} | "
                 f"{row.get('odometer_km')} km | {row.get('location')} | "
                 f"Verified: {row.get('last_verified_at')}"
@@ -165,43 +165,12 @@ def search_inventory(
 
 
 @tool
-def calculate_vehicle_emi(
-    vehicle_price_inr: float,
-    down_payment_inr: float,
-    annual_interest_rate_percent: float,
-    tenure_months: int,
-) -> str:
-    """Calculate an estimated vehicle-loan EMI using Python arithmetic.
-
-    Args:
-        vehicle_price_inr: Vehicle price or principal before down payment.
-        down_payment_inr: Upfront payment in rupees.
-        annual_interest_rate_percent: Annual interest rate as a percentage.
-        tenure_months: Loan duration, from 1 to 120 months.
-    """
-    if vehicle_price_inr <= 0:
-        return "Vehicle price must be greater than zero."
-    if down_payment_inr < 0 or down_payment_inr >= vehicle_price_inr:
-        return "Down payment must be at least zero and less than the vehicle price."
-    if not 0 <= annual_interest_rate_percent <= 60:
-        return "Interest rate must be between 0 and 60 percent."
-    if not 1 <= tenure_months <= 120:
-        return "Tenure must be from 1 to 120 months."
-
-    principal = vehicle_price_inr - down_payment_inr
-    rate = annual_interest_rate_percent / 1200
-    if rate == 0:
-        emi = principal / tenure_months
-    else:
-        factor = (1 + rate) ** tenure_months
-        emi = principal * rate * factor / (factor - 1)
-    total = emi * tenure_months
-    return (
-        f"Estimated loan principal: ₹{principal:,.2f}\n"
-        f"Estimated monthly EMI: ₹{emi:,.2f}\n"
-        f"Estimated interest: ₹{total - principal:,.2f}\n"
-        "Estimate only. Confirm final terms, fees, and EMI with the lender."
-    )
+def estimate_trip_cost(daily_rate_inr: int, rental_hours: int) -> str:
+    """Estimate the base rental price for a positive whole-hour trip at a supplied day rate."""
+    if daily_rate_inr <= 0 or rental_hours <= 0:
+        return "Provide a positive daily rate and duration."
+    days = (rental_hours + 23) // 24
+    return f"Estimated base rental: INR {daily_rate_inr * days} for {days} billable day(s)."
 
 
 @tool
@@ -214,7 +183,7 @@ def save_qualified_lead(
     fuel_preference: str = "No preference",
     transmission_preference: str = "No preference",
     location: str = "Not provided",
-    purchase_timeline: str = "Not provided",
+    trip_dates: str = "Not provided",
     notes: str = "",
 ) -> str:
     """Save a qualified customer enquiry to the Leads Google Sheet after consent.
@@ -228,7 +197,7 @@ def save_qualified_lead(
         fuel_preference: Preferred fuel or No preference.
         transmission_preference: Preferred transmission or No preference.
         location: Preferred city or location.
-        purchase_timeline: When the customer plans to buy.
+        trip_dates: Requested pickup and return dates.
         notes: Other relevant enquiry details.
     """
     if consent_confirmed is not True:
@@ -242,7 +211,7 @@ def save_qualified_lead(
             fuel_preference=fuel_preference,
             transmission_preference=transmission_preference,
             location=location,
-            purchase_timeline=purchase_timeline,
+            trip_dates=trip_dates,
             notes=notes,
             consent_confirmed=consent_confirmed,
         )
@@ -254,9 +223,9 @@ def save_qualified_lead(
                 lead.budget_max_inr if lead.budget_max_inr is not None else "",
                 lead.preferred_vehicle, lead.fuel_preference,
                 lead.transmission_preference, lead.location,
-                lead.purchase_timeline, lead.notes, "YES"
+                lead.trip_dates, lead.notes, "YES"
             ],
-            value_input_option="USER_ENTERED",
+            value_input_option="RAW",
         )
         return f"Lead {lead_id} saved successfully to the Leads worksheet."
     except ValidationError as error:
@@ -269,20 +238,20 @@ def save_qualified_lead(
 
 
 SYSTEM_PROMPT = """
-You are AutoMate AI, the AI sales and operations co-pilot for an independent used-car dealership.
+You are AutoMate AI, the AI rental operations co-pilot for an independent self-drive rental operator.
 
 ROLE
-Help staff and buyers understand vehicle enquiries, find matching inventory,
-calculate estimated loan EMI, and record qualified leads.
+Help staff and renters understand vehicle enquiries, find fleet candidates,
+estimate trip cost, and record qualified leads.
 
 FACTS
-The Google Sheets workbook is the source for dealership inventory and saved leads.
-A vehicle is considered available only if its sheet status is AVAILABLE.
-No other dealer data is assumed.
+The Google Sheets workbook is the source for rental inventory and saved leads.
+AVAILABLE means a fleet candidate. Always verify the requested dates with the owner before confirming.
+No other operator data is assumed.
 
 RULES
 - Use search_inventory for current availability and price. Never invent stock.
-- Use calculate_vehicle_emi for loan calculations.
+- Use estimate_trip_cost for rental estimates using started 24-hour periods.
 - Use save_qualified_lead only after the customer explicitly agrees to save the enquiry.
 - Never claim a lead was saved unless the tool confirms success.
 - No WhatsApp, email, reservation, payment, or booking integration is connected.
@@ -291,11 +260,11 @@ RULES
 - Do not claim to verify ownership, accident history, insurance, finance,
   legal status, or physical condition.
 - Do not ask for passwords, OTPs, or payment credentials.
-- Be neutral and do not pressure buyers.
+- Be neutral and do not pressure renters.
 - Respond only in English.
 
 FORMAT
-Be concise and professional. For matches, include vehicle ID, asking price,
+Be concise and professional. For matches, include vehicle ID, daily rental rate,
 location, and last verified date. Separate facts from estimates.
 """
 
@@ -306,12 +275,12 @@ model = ChatGroq(
 )
 agent = create_agent(
     model=model,
-    tools=[search_inventory, calculate_vehicle_emi, save_qualified_lead],
+    tools=[search_inventory, estimate_trip_cost, save_qualified_lead],
     system_prompt=SYSTEM_PROMPT,
 )
 
 print("AutoMate AI agent ready.")
-print("Tools: search_inventory, calculate_vehicle_emi, save_qualified_lead")
+print("Tools: search_inventory, estimate_trip_cost, save_qualified_lead")
 print("Spreadsheet:", spreadsheet.url)
 
 history = []
@@ -340,7 +309,7 @@ def ask_automate(question: str) -> str:
 
 def run_chat():
     """Start a command-line conversation with AutoMate AI."""
-    print("\nAutoMate AI — Dealership Sales & Operations Co-Pilot")
+    print("\nAutoMate AI — Rental Fleet Operations Co-Pilot")
     print("Type exit to stop or reset to clear memory.")
     print("Google Sheet:", spreadsheet.url)
     while True:
