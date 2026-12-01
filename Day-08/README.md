@@ -2,8 +2,25 @@
 
 The December 1 afternoon practical extended the bakery example from Day 7.
 The instructor asked students to run the supplied VS Code project with their
-own Groq key. This folder records the lesson while the updated classroom
-source files are pending.
+own Groq key. This folder contains an independent rental adaptation based on
+the recording. The instructor's updated source files are pending verification.
+
+## Run the rental exercise
+
+From the repository root:
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r Day-08\requirements.txt
+.\.venv\Scripts\python.exe Day-08\task.py
+```
+
+Try `rates`, then `rent, Ravi, swift, 2026-12-18, 2`. Approving generates a
+demo invoice for INR 4200. Try a second request and decline it. For a marketing
+draft enter `owner weekend rentals`. This is a local staff console. Approval
+stores invoices in Chroma under `local/records` and permits local draft review.
+The supervisor logs route decisions in `local/team.log`. For a natural-language
+booking, set your own GROQ_API_KEY in Day-08/.env and run task.py with --ai.
+The standalone AutoMate-AI app handles actual demo calendar conflicts.
 
 ## How the team works
 
