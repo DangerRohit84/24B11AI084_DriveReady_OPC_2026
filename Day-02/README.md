@@ -1,6 +1,6 @@
 # Day 2 — AutoMate AI: Prompting and Python Foundations
 
-Day 2 applies the concepts from the 24 November class to the automotive assistant. These are foundational prompt-engineering and Python exercises; the product's initial customer segment is independent used-car dealerships.
+Day 2 applies the concepts from the 24 November class to the automotive assistant. These are foundational prompt-engineering and Python exercises; the product's initial customer segment is independent self-drive rental operators.
 
 ## Topics covered
 
@@ -27,7 +27,7 @@ The AutoMate AI system prompt instructs the model to respond only in English. Th
 
 ## Limitations
 
-The chatbot does not access live vehicle listings, prices, specifications, recalls, or dealer inventory. Treat its answers as general guidance and verify current vehicle details with official sources.
+The chatbot does not access live vehicle listings, prices, specifications, recalls, or operator inventory. Treat its answers as general guidance and verify current vehicle details with official sources.
 
 ## Stack
 

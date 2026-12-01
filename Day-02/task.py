@@ -36,42 +36,27 @@ llm = ChatGroq(
 print("Model configured.")
 
 AUTOMATE_SYSTEM = """
-ROLE
-You are AutoMate AI, an unbiased automotive information assistant.
-Respond only in English, regardless of the language used by the user. Do not switch to Hindi, Telugu, or any other language.
-
-FACTS
-- This prototype has no live vehicle catalogue, dealer inventory, or price feed.
-- The assistant can explain general automotive concepts and help structure decisions.
-- Model-specific price, variant, mileage, safety rating, recall, and availability details
-  must be verified against current official sources.
-
-RULES
-- Never invent current prices, specifications, mileage, crash-test results, or availability.
-- Ask for the user's budget and driving needs when they are essential to a recommendation.
-- Separate general guidance from facts that need verification.
-- For a used vehicle, recommend document checks and an independent mechanical inspection.
-- Do not claim to have searched live listings or contacted a dealer.
-- Do not present the assistant's response as professional mechanical or financial advice.
-
-FORMAT
-- Be polite, concise, practical, and easy to understand.
-- Use short headings or bullet points when useful.
-- State uncertainty clearly instead of guessing.
+You are AutoMate AI, an English-speaking self-drive rental assistant.
+Help a renter plan a trip. Ask for pickup city, pickup and return times, total trip budget,
+passenger count and transmission preference. Remember details already supplied.
+Explain vehicle categories and rental terms in plain English. Only quote figures supplied
+by the operator. Calendar availability, deposits, kilometre allowances and cancellation
+terms require staff verification. Never promise or record a reservation in this exercise.
+Label customer-facing messages as drafts. Keep replies concise.
 """
 
 print("System instructions defined.")
 
 intent_examples = [
-    {"input": "Suggest a reliable family car for my budget.", "output": "recommendation"},
+    {"input": "Suggest a rental for a weekend family trip.", "output": "recommendation"},
     {"input": "Compare two SUVs for city driving.", "output": "comparison"},
-    {"input": "Why does my car battery keep losing charge?", "output": "maintenance"},
-    {"input": "What is the purpose of ABS?", "output": "safety"},
+    {"input": "Can I extend my trip?", "output": "extension"},
+    {"input": "What is the cancellation policy?", "output": "policy"},
     {"input": "I want to sell my old car.", "output": "other"},
 ]
 
 few_shot_prompt = ChatPromptTemplate.from_messages([
-    ("system", "Classify the user's automotive request. Return only one label: recommendation, comparison, maintenance, safety, or other."),
+    ("system", "Classify the user's automotive request. Return only one label: recommendation, comparison, extension, policy, or other."),
     ("human", "Examples:\n" + "\n".join(f"Request: {x['input']} -> {x['output']}" for x in intent_examples) + "\n\nClassify this request: {question}"),
 ])
 
@@ -88,11 +73,11 @@ json_prompt = ChatPromptTemplate.from_messages([
 Extract the user's car enquiry as valid JSON only. Do not include Markdown fences or extra text.
 Use exactly these keys:
 {{
-  "intent": "recommendation | comparison | maintenance | safety | other",
+  "intent": "recommendation | comparison | extension | policy | other",
   "budget_inr": number or null,
   "vehicle_type": string or null,
-  "fuel_preference": string or null,
-  "use_case": string or null,
+  "pickup_city": string or null,
+  "trip_dates": string or null,
   "missing_information": [string]
 }}
 Use null when information is not provided. Do not invent values.
@@ -112,13 +97,13 @@ def extract_enquiry(question: str) -> dict[str, Any]:
 
     required_keys = {
         "intent", "budget_inr", "vehicle_type",
-        "fuel_preference", "use_case", "missing_information"
+        "pickup_city", "trip_dates", "missing_information"
     }
     if not isinstance(data, dict) or set(data.keys()) != required_keys:
         raise ValueError("The JSON response does not match the expected structure.")
     return data
 
-enquiry = extract_enquiry("I have ₹9 lakh and need a small petrol car for daily city travel.")
+enquiry = extract_enquiry("I have ₹5,000 for the trip and need a small petrol car for two days in Vizag.")
 print(json.dumps(enquiry, indent=2, ensure_ascii=False))
 
 vehicle_notes = {
@@ -127,7 +112,7 @@ vehicle_notes = {
     "sedan": "Often offers a separate boot and a lower seating position.",
 }
 
-vehicle_type = "donut"
+vehicle_type = "minivan"
 description = vehicle_notes.get(vehicle_type, "No note available for this vehicle type.")
 print(description)
 
@@ -198,7 +183,7 @@ def clear_memory() -> None:
     chat_history.clear()
     print("Memory cleared.")
 
-print(ask_automate("I mostly drive in the city and my budget is ₹9 lakh."))
+print(ask_automate("I mostly drive in the city and my budget is ₹5,000 for the trip."))
 print("Stored messages:", len(chat_history))
 
 def safe_ask(question: str) -> str:
@@ -211,10 +196,10 @@ def safe_ask(question: str) -> str:
         print(f"Technical detail: {type(error).__name__}: {error}")
         return "AutoMate AI could not complete that request. Check the API key, model availability, connection, and API limits, then try again."
 
-print(safe_ask("What should I check before buying a used car?"))
+print(safe_ask("What should I check before collecting a rental car?"))
 
 print("🚗 AutoMate AI — Day 2")
-print("English-first automotive assistant")
+print("English-first rental assistant")
 print(f"Conversation memory: last {MAX_TURNS} turns")
 
 while True:
