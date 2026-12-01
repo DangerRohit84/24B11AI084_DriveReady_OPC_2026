@@ -1,11 +1,11 @@
 # Day 5 — AutoMate AI: Thread Memory and RAG
 
-Day 5 applies the 27 November class to the dealership assistant. The lesson covered three kinds of memory, LangGraph thread IDs and checkpointers, embeddings, Chroma DB, chunking, similarity search, and Retrieval Augmented Generation (RAG).
+Day 5 applies the 27 November class to the rental assistant. The lesson covered three kinds of memory, LangGraph thread IDs and checkpointers, embeddings, Chroma DB, chunking, similarity search, and Retrieval Augmented Generation (RAG).
 
 ## What this task builds
 
 1. **Conversation memory:** a separate conversation state for each thread ID, using LangGraph `InMemorySaver`.
-2. **Knowledge retrieval:** read approved dealership PDFs, split them into chunks, create embeddings, and store the vectors in Chroma.
+2. **Knowledge retrieval:** read approved rental PDFs, split them into chunks, create embeddings, and store the vectors in Chroma.
 3. **RAG tool:** retrieve up to three relevant chunks and pass evidence to the LLM.
 4. **Grounded answers:** answer from uploaded documents only; when relevant evidence is missing, tell the user it is unavailable rather than inventing a policy.
 5. **Source references:** show the source PDF filename and page with retrieved evidence.
@@ -14,8 +14,8 @@ Day 5 applies the 27 November class to the dealership assistant. The lesson cove
 
 | Memory type | What it stores | AutoMate AI example |
 |---|---|---|
-| Conversation / short-term | Current thread messages | Which vehicle the buyer asked about a moment ago |
-| Customer / long-term | Useful customer facts across separate chats | A buyer's preferred fuel or transmission, only with consent and a proper secure store |
+| Conversation / short-term | Current thread messages | Which vehicle the renter asked about a moment ago |
+| Customer / long-term | Useful customer facts across separate chats | A renter's preferred fuel or transmission, only with consent and a proper secure store |
 | Knowledge | Business documents and policies until they change | Warranty, delivery, inspection and service policies |
 
 This Day 5 exercise implements thread-level conversation memory and document knowledge retrieval. It does **not** implement a durable customer-profile store. Do not confuse a thread checkpointer with long-term customer memory.
@@ -30,7 +30,7 @@ pip install -U langchain langchain-groq langgraph langchain-chroma chromadb lang
 ```
 
 3. Add `GROQ_API_KEY` under Colab Secrets and enable notebook access.
-4. Run the script and upload one or more approved, non-sensitive dealership PDFs.
+4. Run the script and upload one or more approved, non-sensitive rental PDFs.
 5. Ask questions that are answered in the PDFs and questions that are not covered.
 6. Use the thread memory demonstration to verify that one conversation does not receive another thread's name.
 7. Run the test scenarios in `test.csv`.
@@ -47,7 +47,7 @@ The exercise uses `sentence-transformers/all-MiniLM-L6-v2`. The same embedding m
 
 User question → query embedding → Chroma similarity search → top 3 relevant chunks → LLM prompt with retrieved evidence → grounded answer.
 
-The relevance threshold is a prototype setting and should be evaluated against the actual dealership documents. Similarity is not proof that a source fully answers the question; review the retrieved excerpts and final answer.
+The relevance threshold is a prototype setting and should be evaluated against the actual rental documents. Similarity is not proof that a source fully answers the question; review the retrieved excerpts and final answer.
 
 ## Important memory limitations
 
@@ -58,11 +58,11 @@ The relevance threshold is a prototype setting and should be evaluated against t
 
 ## Privacy and document handling
 
-Upload only documents you are authorised to use. For this dealership project, use business-owned FAQs, policies, warranties, inspection checklists, and service documents. Do not upload customer IDs, certificates, bank statements, or private personal records into this prototype. Do not commit PDFs or private customer data to GitHub.
+Upload only documents you are authorised to use. For this rental project, use business-owned FAQs, policies, warranties, inspection checklists, and service documents. Do not upload customer IDs, certificates, bank statements, or private personal records into this prototype. Do not commit PDFs or private customer data to GitHub.
 
 ## Day 5 scope
 
-This task adds thread memory and dealership-document RAG. It does not connect live inventory, WhatsApp, email, booking, or payment systems. RAG answers only from the uploaded documents and cannot independently verify real-world vehicle condition, legal status, or current market pricing.
+This task adds thread memory and rental-document RAG. It does not connect live inventory, WhatsApp, email, booking, or payment systems. RAG answers only from the uploaded documents and cannot independently verify real-world vehicle condition, legal status, or current market pricing.
 
 ## OPC submission files
 
