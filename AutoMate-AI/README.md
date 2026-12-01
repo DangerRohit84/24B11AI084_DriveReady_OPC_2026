@@ -4,6 +4,36 @@ The rental operator console turns a trip enquiry into a fleet shortlist, a rupee
 
 ## Try a booking
 
+To see a complete example with no typing, run this from the repository root:
+
+```powershell
+.\.venv\Scripts\python.exe AutoMate-AI\app.py demo
+```
+
+The walkthrough uses a fresh in-memory calendar each time. It quotes two cars for
+a weekend, approves the Swift, then shows the second renter the remaining car.
+The fictional plan includes 120 km per started day, INR 10 per additional km and
+a refundable INR 2000 deposit. A 300 km weekend in the Swift gives INR 4200
+base hire plus INR 600 estimated distance charges. Fuel and tolls are separate.
+The pickup amount is base hire plus the deposit. Distance overage is estimated
+for return. Saved requests record the base hire.
+
+### Why show a price breakdown?
+
+A Vizag operator publishes both a daily rate and a kilometre allowance. Revv
+describes plan-dependent excess-distance charges, and Zoomcar asks guests to
+review fuel, deposit and other booking terms. The demo uses its own illustrative
+figures. [Ever Green Travels](https://www.evergreentravels.in/car-rental-vizag) ·
+[Revv fee policy](https://www.revv.co.in/policy?page=policy&source=app&tab=terms) ·
+[Zoomcar booking guide](https://www.zoomcar.com/blogs/guest/how-to-rent-a-self-drive-car-in-india/)
+
+The first business question to test is whether an operator can give an accurate
+quote faster. Compare a recent anonymised enquiry using the operator’s calendar
+and approved terms. Record time to quote, missed charges, and any availability
+disagreement before deciding whether a pilot is worthwhile.
+
+### Enter a request yourself
+
 From the repository root on Windows:
 
 ```powershell

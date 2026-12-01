@@ -1,11 +1,40 @@
 """AutoMate AI rental operator console. All demo times use IST."""
 import argparse
 import sqlite3
+from datetime import datetime, timedelta
 from pathlib import Path
 
-from rentals import connect, decide, quotes, request
+from rentals import IST, connect, decide, quotes, request, window
 
 ROOT = Path(__file__).resolve().parent
+
+
+def show_quote(row, days, distance=None):
+    # Fictional terms for the guided demo fleet.
+    included = days * 120
+    deposit = 2000
+    base = row["total"]
+    print(f"{row['id']}  {row['model']} | {days} day(s) x INR {row['daily']} = INR {base} base")
+    print(f"  {included} km included; additional distance INR 10/km. Fuel and tolls paid by renter.")
+    print(f"  Refundable deposit INR {deposit}; base plus deposit at pickup INR {base + deposit}.")
+    if distance is not None:
+        extra = max(0, distance - included) * 10
+        print(f"  For {distance} km: INR {base} base + INR {extra} distance = INR {base + extra} estimated hire.")
+
+
+def demo(db):
+    today = datetime.now(IST)
+    days_to_friday = (4 - today.weekday()) % 7 or 7
+    friday = (today + timedelta(days=days_to_friday)).replace(hour=18, minute=0)
+    start, end = [day.strftime("%Y-%m-%d %H:%M") for day in (friday, friday + timedelta(days=2))]
+    print(f"Renter: Automatic hatchback in Vizag, {start} to {end}. I expect to drive 300 km.")
+    matches = quotes(db, "Vizag", start, end, "hatchback", "automatic")
+    for row in matches:
+        show_quote(row, 2, 300)
+    number = request(db, "Demo renter", matches[0]["id"], start, end)
+    print(f"Demo owner approves request #{number}: {decide(db, number, True)}.")
+    remaining = quotes(db, "Vizag", start, end, "hatchback", "automatic")
+    print("Second renter, same dates. Available:", ", ".join(row["model"] for row in remaining))
 
 
 def intake(db, ai=False):
@@ -24,13 +53,18 @@ def intake(db, ai=False):
     dropoff = field("Return (YYYY-MM-DD HH:MM IST)", "dropoff")
     body = field("Body style (blank for any)", "body")
     gearbox = field("Transmission (blank for any)", "gearbox")
-    budget = field("Maximum trip price in INR (optional)", "budget")
+    budget = field("Maximum base hire in INR (optional)", "budget")
     matches = quotes(db, city, pickup, dropoff, body, gearbox, int(budget) if budget else None)
     if not matches:
         print("No available car matches this trip and budget.")
         return
+    km = input("Planned kilometres (Enter if unknown): ").strip()
+    distance = int(km) if km else None
+    if distance is not None and distance < 0:
+        raise ValueError("Distance must be zero or greater.")
+    _, _, days = window(pickup, dropoff)
     for row in matches:
-        print(f"{row['id']}  {row['model']}  INR {row['total']} for the trip (INR {row['daily']}/day)")
+        show_quote(row, days, distance)
     chosen = input("Car ID to request, or Enter to finish: ").strip().upper()
     if not chosen:
         return
@@ -48,14 +82,18 @@ def main():
     new = cmds.add_parser("new")
     new.add_argument("--ai", action="store_true", help="Extract trip preferences using Groq")
     cmds.add_parser("bookings")
+    cmds.add_parser("demo", help="Walk through a fictional weekend booking in memory")
     for name in ["approve", "decline"]:
         cmds.add_parser(name).add_argument("id", type=int)
     args = parser.parse_args()
-    args.db.parent.mkdir(exist_ok=True, parents=True)
-    db = connect(args.db)
+    if args.action != "demo":
+        args.db.parent.mkdir(exist_ok=True, parents=True)
+    db = connect(":memory:" if args.action == "demo" else args.db)
     print("AutoMate AI | Fictional Vizag rental fleet | IST")
     try:
-        if args.action == "new":
+        if args.action == "demo":
+            demo(db)
+        elif args.action == "new":
             intake(db, args.ai)
         elif args.action == "bookings":
             rows = db.execute("SELECT * FROM requests ORDER BY pickup,id").fetchall()
