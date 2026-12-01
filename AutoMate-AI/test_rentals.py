@@ -1,0 +1,48 @@
+import tempfile
+import unittest
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta
+from pathlib import Path
+from threading import Barrier
+
+from rentals import IST, connect, decide, quotes, request
+
+
+class RentalTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.path = Path(temp.name) / "test.db"
+        self.db = connect(self.path)
+        self.addCleanup(self.db.close)
+        start = (datetime.now(IST) + timedelta(days=7)).replace(hour=18, minute=0)
+        self.times = [(start + timedelta(hours=h)).strftime("%Y-%m-%d %H:%M") for h in (0, 48, 72)]
+
+    def test_price_budget_and_adjacent_bookings(self):
+        start, end, after = self.times
+        matches = quotes(self.db, "vizag", start, end, "hatchback", "automatic", 5000)
+        self.assertEqual([r["total"] for r in matches], [4200, 4700])
+        one = request(self.db, "One", "VIZ-01", start, end)
+        decide(self.db, one, True)
+        self.assertFalse(quotes(self.db, "Vizag", start, end, budget=4200))
+        self.assertTrue(quotes(self.db, "Vizag", end, after, budget=2100))
+        with self.assertRaises(ValueError):
+            request(self.db, "Late", "VIZ-01", start, end)
+
+    def test_simultaneous_owner_decisions(self):
+        start, end, _ = self.times
+        ids = [request(self.db, alias, "VIZ-01", start, end) for alias in ("One", "Two")]
+        gate = Barrier(2)
+        def approve(number):
+            db = connect(self.path)
+            try:
+                gate.wait(timeout=5)
+                return decide(db, number, True)
+            except ValueError:
+                return "conflict"
+            finally:
+                db.close()
+        with ThreadPoolExecutor(2) as pool:
+            self.assertCountEqual(pool.map(approve, ids), ["approved", "conflict"])
+        pending = self.db.execute("SELECT id FROM requests WHERE status='pending'").fetchone()[0]
+        self.assertEqual(decide(self.db, pending, False), "declined")

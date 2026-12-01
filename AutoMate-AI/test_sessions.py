@@ -12,7 +12,7 @@ from langchain_core.outputs import ChatGeneration, ChatResult
 
 import advisor
 from agent import Needs, match_rows
-from app import main
+from dealership import main
 from dealer_tools import emi, sync_approved
 
 

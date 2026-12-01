@@ -1,48 +1,10 @@
-# AutoMate AI 🚗
+# AutoMate AI
 
-**The AI Sales & Operations Co-Pilot for Independent Used-Car Dealerships**
-
-AutoMate AI is an early-stage product concept for helping small automotive dealerships organise customer enquiries, match buyer requirements to their own inventory, prepare staff-approved replies, and manage follow-ups.
-
-This repository is also the Drive Ready OPC 2026 daily learning submission. Each day contains the required `task.py` and `README.md`; Colab notebooks are retained as optional interactive companions.
-
-## The problem we want to solve
-
-Independent used-car dealerships may manage enquiries, vehicle stock, and customer follow-ups across spreadsheets, calls, messaging apps, and manual notes. AutoMate AI aims to bring these repeated workflows into one assistant while keeping dealership staff in control.
-
-This is a product hypothesis, not a claim that every dealership has the same problem. We will validate it through dealer interviews and a small pilot.
-
-## Initial target customer
-
-Independent used-car dealerships and small pre-owned vehicle businesses in India.
-
-## Initial MVP
-
-The first end-to-end workflow is:
-
-**Customer enquiry → qualification → inventory match → staff-approved reply → lead record → follow-up reminder.**
-
-Planned MVP capabilities:
-- Extract buyer requirements such as budget, preferred vehicle type, fuel, transmission, location, and purchase timeline.
-- Ask clarifying questions when important information is missing.
-- Search a dealership's approved inventory sheet or database.
-- Show vehicle matches with source record and last-updated time.
-- Draft customer replies for staff approval.
-- Log leads and next follow-up dates.
-- Summarise pending enquiries for dealership staff.
-
-## What AutoMate AI does not do yet
-
-The current Day 1–3 notebooks are learning prototypes. They are not connected to a live dealership, stock feed, WhatsApp, Telegram, or Google Sheets tool. They cannot verify real availability, prices, ownership, accident history, vehicle condition, or legal status. They do not book, reserve, negotiate, or sell vehicles.
-
-Never treat a model-generated answer as verified inventory data. A future connected version must rely on authorised, current records and show their freshness. Customer-facing messages and consequential changes should require staff approval in the initial MVP.
+AutoMate AI is a self-drive rental assistant for a local operator. It checks trip dates against a fleet calendar, quotes available cars and lets the owner approve requests. [Run the rental demo](AutoMate-AI/README.md).
 
 ## Daily learning and implementation
 
-The standalone [AutoMate AI dealership assistant](AutoMate-AI/README.md) runs the
-enquiry, inventory matching, staff review and follow-up workflow. The daily
-folders contain the mentor's individual exercises, including the
-[Day 7 human approval practical](Day-07/README.md).
+This repository also holds the Drive Ready OPC daily submissions. Earlier exercises and planning documents use the original dealership project. The [dealership prototype](AutoMate-AI/DEALERSHIP.md) is available for those exercises.
 
 ### Day 1 — LLM chatbot foundation
 

@@ -1,0 +1,87 @@
+"""Single-operator rental quotes and atomic booking decisions."""
+import sqlite3
+from datetime import datetime, timedelta, timezone
+
+IST = timezone(timedelta(hours=5, minutes=30))
+FLEET = [
+    ("VIZ-01", "Swift AMT", "Vizag", "hatchback", "automatic", 2100),
+    ("VIZ-02", "Grand i10 Nios AMT", "Vizag", "hatchback", "automatic", 2350),
+    ("VIZ-03", "Ertiga", "Vizag", "mpv", "manual", 3200),
+]
+
+
+def connect(path):
+    db = sqlite3.connect(path, timeout=10)
+    db.row_factory = sqlite3.Row
+    db.executescript("""
+        CREATE TABLE IF NOT EXISTS fleet (
+            id TEXT PRIMARY KEY, model TEXT, city TEXT, body TEXT, gearbox TEXT, daily INTEGER);
+        CREATE TABLE IF NOT EXISTS requests (
+            id INTEGER PRIMARY KEY, alias TEXT, vehicle TEXT REFERENCES fleet(id),
+            pickup TEXT, dropoff TEXT, total INTEGER,
+            status TEXT DEFAULT 'pending' CHECK(status IN ('pending','approved','declined')));
+        CREATE INDEX IF NOT EXISTS schedule ON requests(vehicle,status,pickup,dropoff);
+    """)
+    with db:
+        db.executemany("INSERT OR IGNORE INTO fleet VALUES (?,?,?,?,?,?)", FLEET)
+    return db
+
+
+def local_time(value):
+    result = datetime.fromisoformat(value)
+    if result.tzinfo or len(value) != 16 or value[10] not in ("T", " "):
+        raise ValueError("Use local pickup and return times in YYYY-MM-DD HH:MM format (IST).")
+    return result.replace(tzinfo=IST)
+
+
+def window(pickup, dropoff):
+    start, end = local_time(pickup), local_time(dropoff)
+    if start <= datetime.now(IST) or end <= start:
+        raise ValueError("Choose a future pickup and a return after pickup.")
+    minutes = (end - start) // timedelta(minutes=1)
+    return start.strftime("%Y-%m-%d %H:%M"), end.strftime("%Y-%m-%d %H:%M"), (minutes + 1439) // 1440
+
+
+OVERLAP = """SELECT 1 FROM requests r WHERE r.vehicle=f.id AND r.status='approved'
+             AND r.pickup < ? AND r.dropoff > ?"""
+
+
+def quotes(db, city, pickup, dropoff, body="", gearbox="", budget=None):
+    start, end, days = window(pickup, dropoff)
+    if budget is not None and budget <= 0:
+        raise ValueError("Trip budget must be positive.")
+    return db.execute(f"""SELECT f.*, f.daily * ? AS total FROM fleet f
+        WHERE city=? COLLATE NOCASE AND (?='' OR body=? COLLATE NOCASE)
+        AND (?='' OR gearbox=? COLLATE NOCASE) AND (? IS NULL OR f.daily * ? <= ?)
+        AND NOT EXISTS ({OVERLAP}) ORDER BY total, id""",
+        (days, city, body, body, gearbox, gearbox, budget, days, budget, end, start)).fetchall()
+
+
+def request(db, alias, vehicle, pickup, dropoff):
+    if not alias.strip():
+        raise ValueError("Enter a renter alias.")
+    start, end, days = window(pickup, dropoff)
+    with db:
+        row = db.execute(f"""INSERT INTO requests(alias,vehicle,pickup,dropoff,total)
+            SELECT ?,f.id,?,?,daily*? FROM fleet f WHERE f.id=? AND NOT EXISTS ({OVERLAP})""",
+            (alias.strip(), start, end, days, vehicle, end, start))
+        if row.rowcount != 1:
+            raise ValueError("Car unavailable. Search again for alternatives.")
+        return row.lastrowid
+
+
+def decide(db, number, approve):
+    with db:
+        db.execute("BEGIN IMMEDIATE")
+        row = db.execute("SELECT * FROM requests WHERE id=?", (number,)).fetchone()
+        if row is None or row["status"] != "pending":
+            raise ValueError("Choose a pending request.")
+        if approve:
+            window(row["pickup"], row["dropoff"])
+            conflict = db.execute(f"SELECT 1 FROM fleet f WHERE f.id=? AND EXISTS ({OVERLAP})",
+                                  (row["vehicle"], row["dropoff"], row["pickup"])).fetchone()
+            if conflict:
+                raise ValueError("Booking conflict. Request is still pending. Search for another car.")
+        status = "approved" if approve else "declined"
+        db.execute("UPDATE requests SET status=? WHERE id=?", (status, number))
+        return status
