@@ -1,0 +1,39 @@
+"""Replay the rental bot's Telegram, Sheets and Gmail routes offline."""
+import sys
+from datetime import datetime, timedelta
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "AutoMate-AI"))
+from bot import route, setup
+from rentals import IST, connect
+
+
+def main():
+    db = connect(":memory:")
+    setup(db)
+    messages, rows, emails = [], [], []
+    def run(chat, update, message):
+        reply = route(db, chat, 1, update, message,
+                      lambda who, text: messages.append((who, text)),
+                      lambda row: rows.append(row["id"]), emails.append)
+        print(reply)
+        return reply
+    start = datetime.now(IST) + timedelta(days=7)
+    dates = f"{start:%Y-%m-%d} 18:00 | {start + timedelta(days=2):%Y-%m-%d} 18:00"
+    assert "4200" in run(2, 1, "/quote Vizag | " + dates)
+    run(2, 2, "/rent Ravi | VIZ-01 | " + dates)
+    run(3, 3, "/rent Sam | VIZ-01 | " + dates)
+    assert "Owner access required" in run(2, 4, "/approve 1")
+    run(1, 5, "/approve 1")
+    run(1, 6, "/approve 1")
+    assert "VIZ-01" not in run(3, 7, "/quote Vizag | " + dates)
+    run(1, 8, "/decline 2")
+    assert rows == [1] and len(emails) == 1
+    assert [who for who, text in messages] == [1, 1, 2, 3]
+    assert "Draft" in run(1, 9, "/promo weekend rentals")
+    db.close()
+    print("Verified owner approval, decline, calendar exclusion and delivery routing.")
+
+
+if __name__ == "__main__":
+    main()
