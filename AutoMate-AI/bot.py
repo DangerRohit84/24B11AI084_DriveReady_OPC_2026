@@ -9,7 +9,7 @@ import requests
 from dotenv import load_dotenv
 
 from rentals import IST, connect, decide, local_time, quotes, request, window
-from datetime import datetime
+from datetime import date, datetime, timedelta
 
 ROOT = Path(__file__).resolve().parent
 HELP = ("Use /rates or /quote CITY | PICKUP | RETURN. Use YYYY-MM-DD HH:MM IST. "
@@ -17,6 +17,8 @@ HELP = ("Use /rates or /quote CITY | PICKUP | RETURN. Use YYYY-MM-DD HH:MM IST. 
 
 
 def setup(db):
+    db.execute("CREATE TABLE IF NOT EXISTS date_picker(chat INTEGER PRIMARY KEY, day TEXT)")
+    db.execute("CREATE TABLE IF NOT EXISTS renter_contacts(chat INTEGER PRIMARY KEY, phone TEXT)")
     db.execute("""CREATE TABLE IF NOT EXISTS telegram_requests (
         booking INTEGER PRIMARY KEY, chat INTEGER, update_id INTEGER UNIQUE,
         sheet_done INTEGER DEFAULT 0, mail_done INTEGER DEFAULT 0, notified INTEGER DEFAULT 0)""")
@@ -29,15 +31,43 @@ def choices(db, chat, message):
     buttons = []
     if message in ("Browse cars", "/cars"):
         buttons = [f"Book {r['id']} {r['model']}" for r in db.execute("SELECT * FROM fleet ORDER BY daily")]
-    draft = db.execute("SELECT alias FROM rental_drafts WHERE chat=?", (chat,)).fetchone()
+    draft = db.execute("SELECT * FROM rental_drafts WHERE chat=?", (chat,)).fetchone()
+    rows = []
+    if draft and not draft["dropoff"]:
+        chosen = db.execute("SELECT day FROM date_picker WHERE chat=?", (chat,)).fetchone()
+        if chosen:
+            times = [f"{hour:02}:00" for hour in range(24)]
+            rows = [times[i:i+4] for i in range(0,24,4)]
+            rows.append(["Choose another date"])
+        else:
+            start = date.fromisoformat(draft["pickup"][:10]) if draft["pickup"] else datetime.now(IST).date()
+            if message.startswith("Dates from "):
+                try:
+                    start = date.fromisoformat(message[11:])
+                except ValueError:
+                    pass
+            days = [(start+timedelta(days=i)).isoformat() for i in range(7)]
+            rows = [days[i:i+3] for i in range(0,7,3)]
+            rows.append([f"Dates from {(start+timedelta(days=7)).isoformat()}"])
     if draft and draft["alias"]:
         buttons.append("Submit request")
+        rows.append([{"text":"Share my phone (optional)", "request_contact":True}])
     buttons.extend(["Browse cars", "My bookings"])
-    return {"keyboard": [[label] for label in buttons], "resize_keyboard": True}
+    return {"keyboard": rows + [[label] for label in buttons], "resize_keyboard": True}
 
 
 def route(db, chat, owner, update_id, message, send, sheet, mail):
     command, _, args = message.strip().partition(" ")
+    if command == "/start" and args.startswith("trip_"):
+        _, vehicle, pickup, dropoff = args.split("_")
+        start, end = [datetime.strptime(v,"%Y%m%d%H%M").strftime("%Y-%m-%d %H:%M") for v in (pickup,dropoff)]
+        matches = quotes(db, "Vizag", start, end)
+        match = next((r for r in matches if r["id"] == vehicle), None)
+        if not match:
+            return "This car is unavailable for the selected dates. Tap Browse cars."
+        with db:
+            db.execute("INSERT OR REPLACE INTO rental_drafts(chat,vehicle,pickup,dropoff) VALUES(?,?,?,?)",(chat,vehicle,start,end))
+        return f"{match['model']} · {start} to {end} IST · INR {match['total']} base hire. Enter your name or alias."
     if message in ("/start", "Browse cars", "/cars"):
         with db:
             db.execute("DELETE FROM rental_drafts WHERE chat=?", (chat,))
@@ -56,16 +86,33 @@ def route(db, chat, owner, update_id, message, send, sheet, mail):
         if not car:
             return "Choose a car from Browse cars."
         with db:
+            db.execute("DELETE FROM date_picker WHERE chat=?", (chat,))
             db.execute("INSERT OR REPLACE INTO rental_drafts(chat,vehicle) VALUES (?,?)", (chat, car["id"]))
-        return f"{car['model']} selected. Enter pickup in YYYY-MM-DD HH:MM format (IST)."
+        return f"{car['model']} selected. Tap your pickup date (IST)."
     draft = db.execute("SELECT * FROM rental_drafts WHERE chat=?", (chat,)).fetchone()
     if draft and not message.startswith("/"):
         with db:
+            if not draft["dropoff"]:
+                if message.startswith("Dates from "):
+                    date.fromisoformat(message[11:])
+                    return "Choose a date below."
+                if message == "Choose another date":
+                    db.execute("DELETE FROM date_picker WHERE chat=?", (chat,))
+                    return "Choose a date below."
+                if len(message) == 10:
+                    day = date.fromisoformat(message)
+                    db.execute("INSERT OR REPLACE INTO date_picker VALUES (?,?)",(chat,day.isoformat()))
+                    return "Tap a time (IST)."
+                if len(message) == 5:
+                    chosen = db.execute("SELECT day FROM date_picker WHERE chat=?", (chat,)).fetchone()
+                    if chosen:
+                        message = chosen[0] + " " + message
             if not draft["pickup"]:
                 if local_time(message) <= datetime.now(IST):
                     return "Enter a future pickup time."
                 db.execute("UPDATE rental_drafts SET pickup=? WHERE chat=?", (message, chat))
-                return "Enter return time in YYYY-MM-DD HH:MM format (IST)."
+                db.execute("DELETE FROM date_picker WHERE chat=?", (chat,))
+                return "Tap your return date (IST)."
             if not draft["dropoff"]:
                 car = db.execute("SELECT * FROM fleet WHERE id=?", (draft["vehicle"],)).fetchone()
                 rows = quotes(db, car["city"], draft["pickup"], message)
@@ -93,6 +140,8 @@ def route(db, chat, owner, update_id, message, send, sheet, mail):
         rows = quotes(db, city, start, end)
         return "\n".join(f"{r['id']} {r['model']}: INR {r['total']} base hire" for r in rows) or "No available cars."
     if command == "/rent":
+        if owner <= 0:
+            return "The rental owner is setting up approvals. Please check back before submitting."
         alias, car, start, end = [v.strip() for v in args.split("|")]
         existing = db.execute("SELECT booking FROM telegram_requests WHERE update_id=?", (update_id,)).fetchone()
         if existing:
@@ -100,9 +149,12 @@ def route(db, chat, owner, update_id, message, send, sheet, mail):
         else:
             number = request(db, alias, car.upper(), start, end, telegram=(chat, update_id))
         total = db.execute("SELECT total FROM requests WHERE id=?", (number,)).fetchone()[0]
-        send(owner, f"#{number}: {alias}, {car}, {start} to {end}, INR {total} base. /approve {number} or /decline {number}")
+        contact = db.execute("SELECT phone FROM renter_contacts WHERE chat=?", (chat,)).fetchone()
+        phone = f" Contact: {contact[0]}." if contact else ""
+        send(owner, f"#{number}: {alias}, {car}, {start} to {end}, INR {total} base.{phone} /approve {number} or /decline {number}")
         with db:
             db.execute("DELETE FROM rental_drafts WHERE chat=?", (chat,))
+            db.execute("DELETE FROM renter_contacts WHERE chat=?", (chat,))
         return f"Request #{number} submitted for owner review."
     if command in ("/approve", "/decline", "/promo"):
         if chat != owner:
@@ -160,7 +212,7 @@ def email_invoice(detail):
 
 def main():
     load_dotenv(ROOT / ".env")
-    owner = int(os.environ["OWNER_CHAT_ID"])
+    owner = int(os.getenv("OWNER_CHAT_ID") or 0)
     url = "https://api.telegram.org/bot" + os.environ["TELEGRAM_BOT_TOKEN"] + "/"
     def api(method, **params):
         response = requests.post(url + method, json=params, timeout=40)
@@ -177,7 +229,14 @@ def main():
         cursor = db.execute("SELECT offset FROM telegram_cursor WHERE id=1").fetchone()
         for update in api("getUpdates", offset=cursor[0] if cursor else 0, timeout=25):
             msg = update.get("message", {})
-            if msg.get("chat", {}).get("type") == "private" and "text" in msg:
+            if msg.get("chat", {}).get("type") == "private" and "contact" in msg:
+                chat = msg["chat"]["id"]
+                if msg["contact"].get("user_id") == chat:
+                    with db:
+                        db.execute("INSERT OR REPLACE INTO renter_contacts VALUES (?,?)",
+                                   (chat,msg["contact"]["phone_number"]))
+                    send(chat, "Your contact number is available to the rental owner. Tap Submit request to continue.")
+            elif msg.get("chat", {}).get("type") == "private" and "text" in msg:
                 chat = msg["chat"]["id"]
                 try:
                     reply = route(db, chat, owner, update["update_id"], msg["text"], send, write_sheet, email_invoice)

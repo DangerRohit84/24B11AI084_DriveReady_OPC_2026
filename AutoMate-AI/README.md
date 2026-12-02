@@ -1,5 +1,12 @@
 # AutoMate AI self-drive rental assistant
 
+The website in `site/dist` offers model photographs, rental terms, condition
+disclosures, a guided assistant and trip date pickers. Its Telegram handoff
+checks the selected car against the operator's booking calendar. Model photos
+are references. Replace them with actual fleet photos and inspection records
+before offering a real vehicle. In Telegram, renters can also pick dates and
+times using buttons and optionally share their own phone number with the owner.
+
 The rental operator console turns a trip enquiry into a fleet shortlist, a rupee quote and an owner-reviewed booking. The demo uses three fictional cars in Vizag. All times are local IST. The SQLite calendar persists between sessions.
 
 ## Try a booking
