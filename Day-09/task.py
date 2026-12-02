@@ -25,8 +25,12 @@ def main():
     button = choices(db, 2, "Browse cars")["keyboard"][0][0]
     run(2, 11, button)
     pickup, dropoff = dates.split(" | ")
-    run(2, 12, pickup)
-    assert "4200" in run(2, 13, dropoff)
+    for day, text in enumerate([pickup, dropoff]):
+        picked, hour = text.split()
+        run(2, 100 + day * 2, picked)
+        assert any(hour in row for row in choices(db,2,picked)["keyboard"])
+        reply = run(2, 101 + day * 2, hour)
+    assert "4200" in reply
     run(2, 14, "Ravi")
     run(2, 15, "Submit request")
     assert "pending" in run(2, 16, "My bookings")
@@ -40,6 +44,9 @@ def main():
     assert rows == [1] and len(emails) == 1
     assert [who for who, text in messages] == [1, 1, 2, 3]
     assert "Draft" in run(1, 9, "/promo weekend rentals")
+    stamp = lambda value: value.replace("-", "").replace(" ", "").replace(":", "")
+    assert "unavailable" in run(5, 30, f"/start trip_VIZ-01_{stamp(pickup)}_{stamp(dropoff)}")
+    assert "4700" in run(5, 31, f"/start trip_VIZ-02_{stamp(pickup)}_{stamp(dropoff)}")
     db.close()
     print("Verified owner approval, decline, calendar exclusion and delivery routing.")
 

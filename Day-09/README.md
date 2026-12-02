@@ -8,6 +8,25 @@ It simulates two renters and an owner. External deliveries are captured locally.
 
 ## Live setup
 
+The website transfers the selected model and dates to the bot. Telegram also
+offers day and hour buttons, a next-week option, and an optional contact-sharing
+button. The bot verifies the Telegram contact belongs to the sender.
+
+For Google Sheets, enable Google Sheets API and Google Drive API in the same
+Google Cloud project as your service account. Download its JSON key into a
+private directory. Share your workbook with the JSON's client_email as Editor.
+Create a tab named exactly Rentals with the headers below in row 1.
+
+```text
+Booking ID | Renter alias | Car ID | Pickup IST | Return IST | Base hire INR
+```
+
+In AutoMate-AI/.env set AUTOMATE_SHEET_ID to the part of the workbook URL
+between /d/ and /edit, and GOOGLE_APPLICATION_CREDENTIALS to the absolute
+JSON file path. Restart the bot after editing. An owner-approved demo request
+should produce one row beginning RENT-. If delivery fails, fix the access or
+tab name and repeat the same approval. [Service account setup](https://docs.gspread.org/en/latest/oauth2.html)
+
 The offline exercise covers the renter buttons: Browse cars, select a vehicle,
 enter dates, review the price, submit a request and check My bookings.
 
