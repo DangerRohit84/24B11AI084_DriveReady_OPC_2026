@@ -4,7 +4,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "AutoMate-AI"))
-from bot import route, setup
+from bot import choices, route, setup
 from rentals import IST, connect
 
 
@@ -21,7 +21,16 @@ def main():
     start = datetime.now(IST) + timedelta(days=7)
     dates = f"{start:%Y-%m-%d} 18:00 | {start + timedelta(days=2):%Y-%m-%d} 18:00"
     assert "4200" in run(2, 1, "/quote Vizag | " + dates)
-    run(2, 2, "/rent Ravi | VIZ-01 | " + dates)
+    assert "2100/day" in run(2, 10, "Browse cars")
+    button = choices(db, 2, "Browse cars")["keyboard"][0][0]
+    run(2, 11, button)
+    pickup, dropoff = dates.split(" | ")
+    run(2, 12, pickup)
+    assert "4200" in run(2, 13, dropoff)
+    run(2, 14, "Ravi")
+    run(2, 15, "Submit request")
+    assert "pending" in run(2, 16, "My bookings")
+    assert "no booking" in run(3, 17, "My bookings")
     run(3, 3, "/rent Sam | VIZ-01 | " + dates)
     assert "Owner access required" in run(2, 4, "/approve 1")
     run(1, 5, "/approve 1")

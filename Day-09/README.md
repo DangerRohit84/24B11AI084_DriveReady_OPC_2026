@@ -8,6 +8,9 @@ It simulates two renters and an owner. External deliveries are captured locally.
 
 ## Live setup
 
+The offline exercise covers the renter buttons: Browse cars, select a vehicle,
+enter dates, review the price, submit a request and check My bookings.
+
 1. Use Telegram's official @BotFather and /newbot. Put TELEGRAM_BOT_TOKEN in
    AutoMate-AI/.env. Start with OWNER_CHAT_ID=0, send /myid in a private chat,
    replace 0 with your numeric ID and restart the bot.
