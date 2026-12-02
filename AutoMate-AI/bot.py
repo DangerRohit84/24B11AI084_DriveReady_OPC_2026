@@ -8,7 +8,8 @@ import gspread
 import requests
 from dotenv import load_dotenv
 
-from rentals import connect, decide, quotes, request
+from rentals import IST, connect, decide, local_time, quotes, request, window
+from datetime import datetime
 
 ROOT = Path(__file__).resolve().parent
 HELP = ("Use /rates or /quote CITY | PICKUP | RETURN. Use YYYY-MM-DD HH:MM IST. "
@@ -20,10 +21,68 @@ def setup(db):
         booking INTEGER PRIMARY KEY, chat INTEGER, update_id INTEGER UNIQUE,
         sheet_done INTEGER DEFAULT 0, mail_done INTEGER DEFAULT 0, notified INTEGER DEFAULT 0)""")
     db.execute("CREATE TABLE IF NOT EXISTS telegram_cursor (id INTEGER PRIMARY KEY, offset INTEGER)")
+    db.execute("""CREATE TABLE IF NOT EXISTS rental_drafts (
+        chat INTEGER PRIMARY KEY, vehicle TEXT, pickup TEXT, dropoff TEXT, alias TEXT)""")
+
+
+def choices(db, chat, message):
+    buttons = []
+    if message in ("Browse cars", "/cars"):
+        buttons = [f"Book {r['id']} {r['model']}" for r in db.execute("SELECT * FROM fleet ORDER BY daily")]
+    draft = db.execute("SELECT alias FROM rental_drafts WHERE chat=?", (chat,)).fetchone()
+    if draft and draft["alias"]:
+        buttons.append("Submit request")
+    buttons.extend(["Browse cars", "My bookings"])
+    return {"keyboard": [[label] for label in buttons], "resize_keyboard": True}
 
 
 def route(db, chat, owner, update_id, message, send, sheet, mail):
     command, _, args = message.strip().partition(" ")
+    if message in ("/start", "Browse cars", "/cars"):
+        with db:
+            db.execute("DELETE FROM rental_drafts WHERE chat=?", (chat,))
+        if message == "/start":
+            return "Welcome to AutoMate AI. Tap Browse cars to see the demo fleet and daily rates."
+        return "\n\n".join(f"{r['model']} ({r['id']}) — INR {r['daily']}/day\n"
+                           f"{r['city']} · {r['body']} · {r['gearbox']}"
+                           for r in db.execute("SELECT * FROM fleet ORDER BY daily"))
+    if message == "My bookings":
+        rows = db.execute("""SELECT r.* FROM requests r JOIN telegram_requests t ON r.id=t.booking
+            WHERE t.chat=? ORDER BY r.id DESC LIMIT 10""", (chat,))
+        return "\n".join(f"#{r['id']} {r['vehicle']} · {r['status']} · {r['pickup']} to {r['dropoff']} · INR {r['total']}"
+                         for r in rows) or "You have no booking requests yet."
+    if command == "Book" and args:
+        car = db.execute("SELECT * FROM fleet WHERE id=?", (args.split()[0],)).fetchone()
+        if not car:
+            return "Choose a car from Browse cars."
+        with db:
+            db.execute("INSERT OR REPLACE INTO rental_drafts(chat,vehicle) VALUES (?,?)", (chat, car["id"]))
+        return f"{car['model']} selected. Enter pickup in YYYY-MM-DD HH:MM format (IST)."
+    draft = db.execute("SELECT * FROM rental_drafts WHERE chat=?", (chat,)).fetchone()
+    if draft and not message.startswith("/"):
+        with db:
+            if not draft["pickup"]:
+                if local_time(message) <= datetime.now(IST):
+                    return "Enter a future pickup time."
+                db.execute("UPDATE rental_drafts SET pickup=? WHERE chat=?", (message, chat))
+                return "Enter return time in YYYY-MM-DD HH:MM format (IST)."
+            if not draft["dropoff"]:
+                car = db.execute("SELECT * FROM fleet WHERE id=?", (draft["vehicle"],)).fetchone()
+                rows = quotes(db, car["city"], draft["pickup"], message)
+                if car["id"] not in {r["id"] for r in rows}:
+                    return "Already booked for these dates. Tap Browse cars to choose again."
+                _, _, days = window(draft["pickup"], message)
+                db.execute("UPDATE rental_drafts SET dropoff=? WHERE chat=?", (message, chat))
+                return f"{car['model']}: INR {car['daily'] * days} base hire for {days} day(s). Enter your name or alias."
+            if not draft["alias"]:
+                if not message.strip() or "|" in message:
+                    return "Enter a name or alias without a pipe character."
+                db.execute("UPDATE rental_drafts SET alias=? WHERE chat=?", (message.strip(), chat))
+                return f"{draft['vehicle']} from {draft['pickup']} to {draft['dropoff']} IST. Tap Submit request for owner review."
+        if message != "Submit request":
+            return "Tap Submit request or Browse cars to start again."
+        args = " | ".join(draft[k] for k in ("alias", "vehicle", "pickup", "dropoff"))
+        command = "/rent"
     if command == "/myid":
         return str(chat)
     if command == "/rates":
@@ -42,6 +101,8 @@ def route(db, chat, owner, update_id, message, send, sheet, mail):
             number = request(db, alias, car.upper(), start, end, telegram=(chat, update_id))
         total = db.execute("SELECT total FROM requests WHERE id=?", (number,)).fetchone()[0]
         send(owner, f"#{number}: {alias}, {car}, {start} to {end}, INR {total} base. /approve {number} or /decline {number}")
+        with db:
+            db.execute("DELETE FROM rental_drafts WHERE chat=?", (chat,))
         return f"Request #{number} submitted for owner review."
     if command in ("/approve", "/decline", "/promo"):
         if chat != owner:
@@ -125,7 +186,7 @@ def main():
                 except Exception as error:
                     print("Integration error:", type(error).__name__)
                     reply = "Delivery incomplete. Retry the command after checking service configuration."
-                send(chat, reply)
+                api("sendMessage", chat_id=chat, text=reply, reply_markup=choices(db, chat, msg["text"]))
             with db:
                 db.execute("INSERT OR REPLACE INTO telegram_cursor VALUES (1,?)", (update["update_id"] + 1,))
 

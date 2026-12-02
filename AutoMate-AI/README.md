@@ -6,6 +6,11 @@ The rental operator console turns a trip enquiry into a fleet shortlist, a rupee
 
 ### Day 9 Telegram interface
 
+Send /start, tap **Browse cars**, and choose a model at its listed daily rate.
+Enter pickup and return times to check availability and see the base hire.
+Enter a renter alias, then tap **Submit request**. **My bookings** shows the
+latest ten requests and their approval status for the current chat.
+
 Run `python bot.py` from this folder to open the private-chat rental desk.
 It uses the same local booking calendar as the operator console. Use /rates,
 /quote and /rent as a customer. The configured owner receives each request and
