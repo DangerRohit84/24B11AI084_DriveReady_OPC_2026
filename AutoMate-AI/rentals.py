@@ -57,7 +57,7 @@ def quotes(db, city, pickup, dropoff, body="", gearbox="", budget=None):
         (days, city, body, body, gearbox, gearbox, budget, days, budget, end, start)).fetchall()
 
 
-def request(db, alias, vehicle, pickup, dropoff):
+def request(db, alias, vehicle, pickup, dropoff, telegram=None):
     if not alias.strip():
         raise ValueError("Enter a renter alias.")
     start, end, days = window(pickup, dropoff)
@@ -67,6 +67,9 @@ def request(db, alias, vehicle, pickup, dropoff):
             (alias.strip(), start, end, days, vehicle, end, start))
         if row.rowcount != 1:
             raise ValueError("Car unavailable. Search again for alternatives.")
+        if telegram is not None:
+            db.execute("INSERT INTO telegram_requests(booking,chat,update_id) VALUES (?,?,?)",
+                       (row.lastrowid, *telegram))
         return row.lastrowid
 
 

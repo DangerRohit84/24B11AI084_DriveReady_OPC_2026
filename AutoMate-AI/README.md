@@ -4,6 +4,15 @@ The rental operator console turns a trip enquiry into a fleet shortlist, a rupee
 
 ## Try a booking
 
+### Day 9 Telegram interface
+
+Run `python bot.py` from this folder to open the private-chat rental desk.
+It uses the same local booking calendar as the operator console. Use /rates,
+/quote and /rent as a customer. The configured owner receives each request and
+can use /approve, /decline and /promo. Approval records base hire in Google
+Sheets and emails a demo invoice to the owner. See the [Day 9 setup and
+offline walkthrough](../Day-09/README.md).
+
 For the Day 8 supervisor workflow, run
 `.\.venv\Scripts\python.exe AutoMate-AI\app.py team` from the repository root.
 Enter `rates` for support, `rent` for guided booking or `promo weekend rentals`
