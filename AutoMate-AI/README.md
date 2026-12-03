@@ -6,12 +6,12 @@ disclosures, a guided assistant and trip date pickers. Run `python web.py` from 
 name and mobile number and select **Request this car**. **My bookings** in the same browser shows
 the owner's decision. Clearing browser cookies removes access to that history.
 The website, Telegram bot and operator console share the same SQLite calendar.
-The browser assistant uses guided replies for fleet and booking questions. Model photos
+The browser assistant checks the trip calendar and supports optional Groq advice for open-ended rental questions. Model photos
 are references. Replace them with actual fleet photos and inspection records
 before offering a real vehicle. In Telegram, renters can also pick dates and
 times using buttons and share their own mobile number with the owner.
 
-The rental operator console turns a trip enquiry into a fleet shortlist, a rupee quote and an owner-reviewed booking. The demo uses three fictional cars in Vizag. All times are local IST. The SQLite calendar persists between sessions.
+The rental operator console turns a trip enquiry into a fleet shortlist, a rupee quote and an owner-reviewed booking. The demo uses 30 demo cars across 9 brands in Vizag. All times are local IST. The SQLite calendar persists between sessions.
 
 ## Try a booking
 
@@ -116,3 +116,13 @@ sync immediately. Under **Awaiting Sheets sync**, use **Sync to Sheets** to
 export earlier approvals or retry after an outage. The sync checks the booking
 ID in column A before appending. The first export adds headers to an empty tab.
 [Google's credential setup](https://developers.google.com/workspace/guides/create-credentials)
+
+### Enable AI advice
+
+Create a key in [Groq Console](https://console.groq.com/keys). Save
+`GROQ_API_KEY=your_key_here` in AutoMate-AI/.env. The website reads it for
+open-ended questions and Telegram supports `/ask QUESTION`. Try
+“Which Toyota would suit a family trip?” Prices and availability come from
+the local demo catalog and calendar. With AI enabled, the service sends the
+question, selected vehicle ID and fleet quote data to Groq. Renter contact
+records stay in the booking database.

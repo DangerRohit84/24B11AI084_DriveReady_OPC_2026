@@ -8,12 +8,12 @@ from sheet_sync import write_sheet
 import requests
 from dotenv import load_dotenv
 
-from rentals import IST, connect, decide, mobile_number, local_time, quotes, request, window
+from rentals import BRANDS, IST, connect, decide, mobile_number, local_time, quotes, request, window
 from datetime import date, datetime, timedelta
 
 ROOT = Path(__file__).resolve().parent
 HELP = ("Use /rates or /quote CITY | PICKUP | RETURN. Use YYYY-MM-DD HH:MM IST. "
-        "Request a car with /rent ALIAS | CAR-ID | PICKUP | RETURN.")
+        "Ask about the fleet with /ask QUESTION. Request a car with /rent ALIAS | CAR-ID | PICKUP | RETURN.")
 
 
 def setup(db):
@@ -30,7 +30,7 @@ def setup(db):
 def choices(db, chat, message):
     buttons = []
     if message in ("Browse cars", "/cars"):
-        buttons = [f"Book {r['id']} {r['model']}" for r in db.execute("SELECT * FROM fleet ORDER BY daily")]
+        buttons = [f"Book {r['id']} {r['model']}" for r in db.execute("SELECT * FROM fleet ORDER BY daily,id")]
     draft = db.execute("SELECT * FROM rental_drafts WHERE chat=?", (chat,)).fetchone()
     rows = []
     if draft and not draft["dropoff"]:
@@ -75,7 +75,7 @@ def route(db, chat, owner, update_id, message, send, sheet, mail):
             db.execute("DELETE FROM rental_drafts WHERE chat=?", (chat,))
         if message == "/start":
             return "Welcome to AutoMate AI. Tap Browse cars to see the demo fleet and daily rates."
-        return "\n\n".join(f"{r['model']} ({r['id']}) — INR {r['daily']}/day\n"
+        return "\n\n".join(f"{BRANDS.get(r['id'], '')} {r['model']} ({r['id']}) — INR {r['daily']}/day\n"
                            f"{r['city']} · {r['body']} · {r['gearbox']}"
                            for r in db.execute("SELECT * FROM fleet ORDER BY daily"))
     if message == "My bookings":
@@ -211,6 +211,9 @@ def route(db, chat, owner, update_id, message, send, sheet, mail):
             else:
                 finish("mail_done")
         return detail
+    if command == "/ask" and args.strip():
+        from rental_chat import answer
+        return answer(db, {"question":args})[:4000]
     return HELP
 
 

@@ -26,3 +26,27 @@
   .booking-card dl { grid-template-columns: 1fr 1fr; }
   .booking-state { margin-left: 0; }
 }
+
+/* Rental dialogs share the coastal palette and one reading rhythm. */
+dialog { width:min(94vw,660px); padding:0; border:1px solid #d9e5d5; border-radius:22px; background:#fcfcf7; box-shadow:0 30px 100px #08211d66; }
+dialog::backdrop { background:#102c25ad; backdrop-filter:blur(5px); }
+dialog .close { position:sticky; top:12px; z-index:2; margin:12px 12px -50px 0; background:#fffffff0; box-shadow:0 2px 12px #14271a22; }
+#vehicle { padding:0 28px 28px; }
+#vehicle img { width:calc(100% + 56px); max-width:none; margin:0 -28px; height:clamp(175px,29vh,290px); border-radius:0; }
+.vehicle-heading { margin:0 -28px 20px; padding:18px 28px; background:#193c33; color:white; }
+.vehicle-heading small { color:#d4eaba; }
+.vehicle-heading h2,.receipt-head h2,#chat h2 { font-family:Georgia,serif; font-weight:500; font-size:clamp(30px,4vw,44px); letter-spacing:-.04em; }
+.vehicle-heading p { margin:6px 0 0; }
+#vehicle h3 { margin:16px 0 3px; }
+.request-form { padding:18px; background:#edf3e9; border:1px solid #dce6d9; border-radius:13px; }
+#chat { padding:25px; background:linear-gradient(155deg,#e3eedc,#fafbf6 48%); }
+#chat .close { margin:0; }
+#chat h2 { clear:none; margin:7px 40px 16px 0; }
+#messages { padding:10px; border-radius:14px; background:#fff; border:1px solid #d5e0d3; }
+.bubble { width:fit-content; max-width:94%; }.bubble.user { margin-left:auto; }
+#suggestions { max-height:18vh; overflow:auto; margin:10px 0; }
+#receipts .receipt-head { background:linear-gradient(110deg,#193b31,#375648); }
+#receipts .receipt-head .close { margin:0; }
+#receipts .booking-card { box-shadow:0 3px 16px #1d362409; }
+@media(max-width:580px){dialog{max-height:92dvh}#chat,#vehicle{padding-left:16px;padding-right:16px}#vehicle img{width:calc(100% + 32px);margin:0 -16px}.vehicle-heading{margin-left:-16px;margin-right:-16px;padding-left:16px}.request-form{padding:12px}}
+.fleet-filters{display:flex;gap:8px;flex-wrap:wrap}.heading{flex-wrap:wrap}

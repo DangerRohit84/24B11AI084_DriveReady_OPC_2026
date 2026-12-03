@@ -1,14 +1,14 @@
 """Single-operator rental quotes and atomic booking decisions."""
+import json
+from pathlib import Path
 import re
 import sqlite3
 from datetime import datetime, timedelta, timezone
 
 IST = timezone(timedelta(hours=5, minutes=30))
-FLEET = [
-    ("VIZ-01", "Swift AMT", "Vizag", "hatchback", "automatic", 2100),
-    ("VIZ-02", "Grand i10 Nios AMT", "Vizag", "hatchback", "automatic", 2350),
-    ("VIZ-03", "Ertiga", "Vizag", "mpv", "manual", 3200),
-]
+CATALOG = json.loads((Path(__file__).resolve().parent / "site/dist/fleet.json").read_text("utf8"))
+FLEET = [(c["id"], c["model"], "Vizag", c["body"].lower(), c["gear"].lower(), c["rate"]) for c in CATALOG]
+BRANDS = {c["id"]: c["brand"] for c in CATALOG}
 
 
 def connect(path):

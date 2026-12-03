@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 import secrets
 import sqlite3
+from gspread.exceptions import APIError
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
 from rentals import connect, decide
@@ -41,8 +42,14 @@ def dispatch(db, action, args):
     if action == "check":
         if not all(settings()):
             raise ValueError("Set the workbook ID and JSON key path in AutoMate-AI/.env first.")
-        worksheet(settings()).get("A1:F1")
-        return {"message": "Connected to the Rentals tab. Approving a request will test write access."}
+        config = settings()
+        tab = worksheet(config)
+        tab.get("A1:F1")
+        metadata = tab.client.request("get", f"https://www.googleapis.com/drive/v3/files/{config[0]}",
+                                      params={"fields":"capabilities(canEdit)", "supportsAllDrives":"true"}).json()
+        if metadata.get("capabilities", {}).get("canEdit") is False:
+            return {"message": "Read-only access. Share the workbook with the service account as Editor, then retry sync."}
+        return {"message": "Workbook is editable. Use Sync to Sheets on an approved booking to verify the Rentals tab."}
     number = int(args.get("id", 0))
     if action in ("approve", "decline"):
         status = decide(db, number, action == "approve")
@@ -53,6 +60,10 @@ def dispatch(db, action, args):
         raise ValueError("Select an approved request to sync.")
     try:
         sent = write_sheet(row)
+    except APIError as error:
+        if error.response.status_code == 403:
+            return {"message": f"Request #{number} approved. Google refused the write (403). Check Editor sharing and protected ranges on Rentals, then retry."}
+        return {"message": f"Request #{number} approved. Google Sheets returned HTTP {error.response.status_code}. Retry sync."}
     except Exception:
         return {"message": f"Request #{number} approved. Sync needs a retry. Check the key, APIs, Rentals tab and Editor access."}
     note = "Synced to Rentals." if sent else "Waiting for Sheets setup."

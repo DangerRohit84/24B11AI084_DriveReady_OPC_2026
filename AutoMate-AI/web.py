@@ -36,7 +36,7 @@ class Desk(SimpleHTTPRequestHandler):
 
     def do_POST(self):
         path = urlsplit(self.path).path
-        if path not in {"/api/quote", "/api/book", "/api/bookings"}:
+        if path not in {"/api/quote", "/api/book", "/api/bookings", "/api/ask"}:
             return self.reply(404, {"error": "Unknown endpoint."})
         if self.headers.get_content_type() != "application/json":
             return self.reply(415, {"error": "Send a JSON request."})
@@ -56,6 +56,9 @@ class Desk(SimpleHTTPRequestHandler):
                     result = [dict(r) for r in db.execute("""SELECT r.id,r.vehicle,f.model,r.pickup,r.dropoff,r.total,r.status
                         FROM web_requests w JOIN requests r ON r.id=w.booking JOIN fleet f ON f.id=r.vehicle
                         WHERE session=? ORDER BY r.id DESC LIMIT 20""", (session,))]
+                elif path == "/api/ask":
+                    from rental_chat import answer
+                    result = {"answer": answer(db, args)}
                 elif path == "/api/quote":
                     result = [dict(r) for r in quotes(db, "Vizag", args["pickup"], args["dropoff"])]
                 else:

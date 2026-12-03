@@ -1,9 +1,5 @@
 const $ = id => document.getElementById(id);
-const cars = [
-  {id:'VIZ-01',model:'Swift AMT',image:'swift',gear:'Automatic',body:'Hatchback',rate:2100},
-  {id:'VIZ-02',model:'Grand i10 Nios AMT',image:'i10',gear:'Automatic',body:'Hatchback',rate:2350},
-  {id:'VIZ-03',model:'Ertiga',image:'ertiga',gear:'Manual',body:'MPV',rate:3200}
-];
+let cars = [];
 let availability=null, searchVersion=0;
 let selected=null, priced=false, pending='';
 const money=n=>'₹'+n.toLocaleString('en-IN');
@@ -18,9 +14,9 @@ function days(){
 }
 function render(){
   $('cars').replaceChildren();
-  for(const c of cars.filter(x=>(!availability || availability.some(row=>row.id===x.id)) && ($('filter').selectedIndex===0||x.gear===$('filter').value))){
+  for(const c of cars.filter(x=>(!$('brand').value || x.brand===$('brand').value) && (!availability || availability.some(row=>row.id===x.id)) && ($('filter').selectedIndex===0||x.gear===$('filter').value))){
     const card=document.createElement('article');card.className='card';
-    card.innerHTML='<img src="photos/'+c.image+'.jpg" alt="'+c.model+' model reference"><div class="info"><small>'+c.body.toUpperCase()+'</small><h3>'+c.model+'</h3><p>'+c.gear+' · Vizag</p><div class="price"><strong>'+(priced&&days()?money(days()*c.rate)+' / trip':money(c.rate)+' / day')+'</strong><button>View car</button></div></div>';
+    card.innerHTML='<img src="photos/'+c.image+'.jpg" alt="'+c.model+' model reference"><div class="info"><small>'+c.brand+' / '+c.body.toUpperCase()+'</small><h3>'+c.model+'</h3><p>'+c.gear+' · Vizag</p><div class="price"><strong>'+(priced&&days()?money(days()*c.rate)+' / trip':money(c.rate)+' / day')+'</strong><button>View car</button></div></div>';
     card.querySelector('button').onclick=()=>detail(c);$('cars').append(card);
   }
 }
@@ -28,7 +24,7 @@ function detail(c){
   selected=c;
   const d=days(), base=d*c.rate;
   const el=$('vehicle');
-  el.innerHTML='<img src="photos/'+c.image+'.jpg" alt="'+c.model+' reference photo"><h2>'+c.model+'</h2><p>'+c.gear+' · '+c.body+' · Vizag · '+money(c.rate)+'/day</p><h3>Condition & known issues</h3><p>Inspection pending. Exterior damage, interior wear, tyres, odometer and service history have not been reported for this demo car. Ask the owner for dated photos and an inspection at pickup.</p><h3>Your trip</h3><p>'+(d?$('start').value.replace('T',' ')+' to '+$('end').value.replace('T',' ')+' IST<br>'+d+' billable day(s) · '+money(base)+' base hire · '+(120*d)+' km included.<br>Refundable deposit ₹2,000 · '+money(base+2000)+' at pickup.':'Select a future pickup and a later return.')+'</p><p>Extra distance ₹10/km. Renter pays fuel and tolls.</p>';
+  el.innerHTML='<img src="photos/'+c.image+'.jpg" alt="'+c.model+' reference photo"><div class="vehicle-heading"><small>'+c.brand+'</small><h2>'+c.model+'</h2><p>'+c.gear+' · '+c.body+' · Vizag · '+money(c.rate)+'/day</p></div><h3>Condition & known issues</h3><p>Inspection pending. Exterior damage, interior wear, tyres, odometer and service history have not been reported for this demo car. Ask the owner for dated photos and an inspection at pickup.</p><h3>Your trip</h3><p>'+(d?$('start').value.replace('T',' ')+' to '+$('end').value.replace('T',' ')+' IST<br>'+d+' billable day(s) · '+money(base)+' base hire · '+(120*d)+' km included.<br>Refundable deposit ₹2,000 · '+money(base+2000)+' at pickup.':'Select a future pickup and a later return.')+'</p><p>Extra distance ₹10/km. Renter pays fuel and tolls.</p>';
   if(d){
     const form=document.createElement('form');
     form.className='request-form';
@@ -64,7 +60,11 @@ function prompts(items){$('suggestions').replaceChildren();for(const t of items)
 function chat(greeting){$('chat').showModal();if(greeting||!$('messages').children.length)bubble(greeting||'Where would you like to start? I can compare cars, explain a rate or help check a trip.');prompts(['Check availability','Compare cars','Car condition','Book a car']);}
 async function answer(text){
   bubble(text,'user');let q=text.toLowerCase();
-  const c=cars.find(x=>q.includes(x.model.split(' ')[0].toLowerCase()) || (x.image==='i10' && q.includes('i10')));
+  const words=q.split(/\W+/);
+  const shortMatches=cars.filter(x=>words.includes(x.model.split(' ')[0].toLowerCase()));
+  const c=cars.find(x=>q.includes(x.model.toLowerCase())) ||
+    (words.includes('i10') && cars.find(x=>x.image==='i10')) ||
+    (shortMatches.length===1 && shortMatches[0]);
   if(c){selected=c;if(pending){q+=' '+pending;pending='';}}
   const name=selected?.model, list=cars.map(x=>x.model+' · '+x.gear+' · '+money(x.rate)+'/day').join('\n');
   if(/condition|issue|scratch|damage|tyre|inspection|photo/.test(q)){
@@ -86,9 +86,14 @@ async function answer(text){
   else if(/rate|price|cost|budget/.test(q)){
     if(!selected){pending='price';bubble('Which model would you like a quote for?');prompts(cars.map(x=>x.model));return;}
     bubble(name+' costs '+money(selected.rate)+'/day.'+(days()?' For the dates in your trip picker, '+days()+' billable day(s) totals '+money(selected.rate*days())+' base hire.':' Choose dates in the trip picker for a total.'));
-  }else if(/compare|fleet|cars|automatic|manual/.test(q))bubble(list);
+  }else if(q==='compare cars'||q==='fleet'||q==='cars')bubble(list);
   else if(c)bubble('You selected '+name+'. Would you like its trip price, condition or booking details?');
-  else bubble('I can help with our Vizag cars, rental terms and booking steps. What would you like to check?');
+  else {
+    try {
+      const result=await api('ask',{question:text,vehicle:selected?.id||'',pickup:$('start').value,dropoff:$('end').value});
+      bubble(result.answer);
+    } catch(error){bubble(error.message);}
+  }
   prompts(['Trip price','Deposit & fuel','Car condition','Book a car']);
 }
 $('chatForm').onsubmit=e=>{e.preventDefault();const v=$('question').value.trim();if(v)answer(v);$('question').value='';};
@@ -153,9 +158,12 @@ $('trip').onsubmit=async e=>{
   }catch(error){if(version===searchVersion)$('status').textContent=error.message;}
 };
 for(const id of ['start','end'])$(id).oninput=()=>{searchVersion++;availability=null;priced=false;$('status').textContent='';render();};
-$('filter').onchange=render;document.querySelectorAll('.ask').forEach(b=>b.onclick=()=>chat());
+$('brand').onchange=render;$('filter').onchange=render;document.querySelectorAll('.ask').forEach(b=>b.onclick=()=>chat());
 document.querySelectorAll('.close').forEach(b=>b.onclick=()=>b.closest('dialog').close());
-render();
+fetch('fleet.json').then(response=>{
+  if(!response.ok)throw Error('Fleet could not load.');
+  return response.json();
+}).then(data=>{cars=data;for(const brand of [...new Set(data.map(c=>c.brand))].sort())$('brand').add(new Option(brand,brand));render();}).catch(()=>{$('status').textContent='Fleet unavailable. Refresh to try again.';});
 
 if (['localhost','127.0.0.1'].includes(location.hostname)) {
   const ownerLink=$('ownerPortal');

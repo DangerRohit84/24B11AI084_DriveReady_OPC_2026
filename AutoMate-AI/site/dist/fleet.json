@@ -1,0 +1,272 @@
+[
+  {
+    "id": "VIZ-01",
+    "brand": "Maruti Suzuki",
+    "model": "Swift AMT",
+    "body": "Hatchback",
+    "gear": "Automatic",
+    "rate": 2100,
+    "image": "swift"
+  },
+  {
+    "id": "VIZ-02",
+    "brand": "Hyundai",
+    "model": "Grand i10 Nios AMT",
+    "body": "Hatchback",
+    "gear": "Automatic",
+    "rate": 2350,
+    "image": "i10"
+  },
+  {
+    "id": "VIZ-03",
+    "brand": "Maruti Suzuki",
+    "model": "Ertiga",
+    "body": "MPV",
+    "gear": "Manual",
+    "rate": 3200,
+    "image": "ertiga"
+  },
+  {
+    "id": "VIZ-04",
+    "brand": "Hyundai",
+    "model": "Creta",
+    "body": "SUV",
+    "gear": "Automatic",
+    "rate": 3900,
+    "image": "viz-04"
+  },
+  {
+    "id": "VIZ-05",
+    "brand": "Hyundai",
+    "model": "Venue",
+    "body": "SUV",
+    "gear": "Manual",
+    "rate": 2900,
+    "image": "viz-05"
+  },
+  {
+    "id": "VIZ-06",
+    "brand": "Hyundai",
+    "model": "i20",
+    "body": "Hatchback",
+    "gear": "Manual",
+    "rate": 2450,
+    "image": "viz-06"
+  },
+  {
+    "id": "VIZ-07",
+    "brand": "Hyundai",
+    "model": "Verna",
+    "body": "Sedan",
+    "gear": "Automatic",
+    "rate": 3600,
+    "image": "viz-07"
+  },
+  {
+    "id": "VIZ-08",
+    "brand": "Hyundai",
+    "model": "Alcazar",
+    "body": "SUV",
+    "gear": "Automatic",
+    "rate": 4750,
+    "image": "viz-08"
+  },
+  {
+    "id": "VIZ-09",
+    "brand": "Maruti Suzuki",
+    "model": "Baleno",
+    "body": "Hatchback",
+    "gear": "Automatic",
+    "rate": 2550,
+    "image": "viz-09"
+  },
+  {
+    "id": "VIZ-10",
+    "brand": "Maruti Suzuki",
+    "model": "Brezza",
+    "body": "SUV",
+    "gear": "Automatic",
+    "rate": 3100,
+    "image": "viz-10"
+  },
+  {
+    "id": "VIZ-11",
+    "brand": "Maruti Suzuki",
+    "model": "Fronx",
+    "body": "SUV",
+    "gear": "Manual",
+    "rate": 2800,
+    "image": "viz-11"
+  },
+  {
+    "id": "VIZ-12",
+    "brand": "Maruti Suzuki",
+    "model": "Dzire",
+    "body": "Sedan",
+    "gear": "Manual",
+    "rate": 2250,
+    "image": "viz-12"
+  },
+  {
+    "id": "VIZ-13",
+    "brand": "Maruti Suzuki",
+    "model": "Grand Vitara",
+    "body": "SUV",
+    "gear": "Automatic",
+    "rate": 3650,
+    "image": "viz-13"
+  },
+  {
+    "id": "VIZ-14",
+    "brand": "Tata",
+    "model": "Nexon",
+    "body": "SUV",
+    "gear": "Automatic",
+    "rate": 3250,
+    "image": "viz-14"
+  },
+  {
+    "id": "VIZ-15",
+    "brand": "Tata",
+    "model": "Punch",
+    "body": "SUV",
+    "gear": "Manual",
+    "rate": 2550,
+    "image": "viz-15"
+  },
+  {
+    "id": "VIZ-16",
+    "brand": "Tata",
+    "model": "Harrier",
+    "body": "SUV",
+    "gear": "Automatic",
+    "rate": 4550,
+    "image": "viz-16"
+  },
+  {
+    "id": "VIZ-17",
+    "brand": "Tata",
+    "model": "Safari",
+    "body": "SUV",
+    "gear": "Automatic",
+    "rate": 4950,
+    "image": "viz-17"
+  },
+  {
+    "id": "VIZ-18",
+    "brand": "Tata",
+    "model": "Altroz",
+    "body": "Hatchback",
+    "gear": "Manual",
+    "rate": 2400,
+    "image": "viz-18"
+  },
+  {
+    "id": "VIZ-19",
+    "brand": "Mahindra",
+    "model": "Thar",
+    "body": "SUV",
+    "gear": "Manual",
+    "rate": 4500,
+    "image": "viz-19"
+  },
+  {
+    "id": "VIZ-20",
+    "brand": "Mahindra",
+    "model": "Scorpio-N",
+    "body": "SUV",
+    "gear": "Manual",
+    "rate": 4400,
+    "image": "viz-20"
+  },
+  {
+    "id": "VIZ-21",
+    "brand": "Mahindra",
+    "model": "XUV700",
+    "body": "SUV",
+    "gear": "Automatic",
+    "rate": 4850,
+    "image": "viz-21"
+  },
+  {
+    "id": "VIZ-22",
+    "brand": "Kia",
+    "model": "Seltos",
+    "body": "SUV",
+    "gear": "Automatic",
+    "rate": 4000,
+    "image": "viz-22"
+  },
+  {
+    "id": "VIZ-23",
+    "brand": "Kia",
+    "model": "Sonet",
+    "body": "SUV",
+    "gear": "Automatic",
+    "rate": 3300,
+    "image": "viz-23"
+  },
+  {
+    "id": "VIZ-24",
+    "brand": "Kia",
+    "model": "Carens",
+    "body": "MPV",
+    "gear": "Manual",
+    "rate": 3750,
+    "image": "viz-24"
+  },
+  {
+    "id": "VIZ-25",
+    "brand": "Toyota",
+    "model": "Innova Hycross",
+    "body": "MPV",
+    "gear": "Automatic",
+    "rate": 4900,
+    "image": "viz-25"
+  },
+  {
+    "id": "VIZ-26",
+    "brand": "Toyota",
+    "model": "Fortuner",
+    "body": "SUV",
+    "gear": "Automatic",
+    "rate": 6800,
+    "image": "viz-26"
+  },
+  {
+    "id": "VIZ-27",
+    "brand": "Honda",
+    "model": "City",
+    "body": "Sedan",
+    "gear": "Automatic",
+    "rate": 3450,
+    "image": "viz-27"
+  },
+  {
+    "id": "VIZ-28",
+    "brand": "Honda",
+    "model": "Amaze",
+    "body": "Sedan",
+    "gear": "Manual",
+    "rate": 2600,
+    "image": "viz-28"
+  },
+  {
+    "id": "VIZ-29",
+    "brand": "Skoda",
+    "model": "Kushaq",
+    "body": "SUV",
+    "gear": "Automatic",
+    "rate": 3650,
+    "image": "viz-29"
+  },
+  {
+    "id": "VIZ-30",
+    "brand": "Volkswagen",
+    "model": "Virtus",
+    "body": "Sedan",
+    "gear": "Automatic",
+    "rate": 3550,
+    "image": "viz-30"
+  }
+]
