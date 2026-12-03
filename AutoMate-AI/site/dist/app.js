@@ -68,20 +68,24 @@ async function detail(c){
   if(!$('details').open)$('details').showModal();
 }
 // Render a small safe Markdown subset using text nodes, never model-generated HTML.
+function cleanMarkers(text){return String(text).replace(/\\(?=\*)/g,'').replace(/\*/g,'');}
 function richInline(el,text){
-  for(const part of text.split(/(\*\*[^*\n]+\*\*|`[^`\n]+`|\*[^*\n]+\*)/g)){
+  text=String(text).replace(/\\(?=\*)/g,'');
+  for(const part of text.split(/(\*{1,3}[^*\n]+\*{1,3}|`[^`\n]+`)/g)){
     if(!part)continue;
-    const bold=part.startsWith('**')&&part.endsWith('**'),code=part.startsWith('`')&&part.endsWith('`'),italic=!bold&&part.startsWith('*')&&part.endsWith('*');
-    if(bold||code||italic){const node=document.createElement(bold?'strong':code?'code':'em');node.textContent=part.slice(bold?2:1,bold?-2:-1);el.append(node);}else el.append(document.createTextNode(part));
+    const mark=part.match(/^(\*{1,3})([^*\n]+)(\*{1,3})$/);
+    if(mark){const node=document.createElement(mark[1].length>=2?'strong':'em');node.textContent=cleanMarkers(mark[2]);el.append(node);}
+    else if(part.startsWith('`')&&part.endsWith('`')){const node=document.createElement('code');node.textContent=cleanMarkers(part.slice(1,-1));el.append(node);}
+    else el.append(document.createTextNode(cleanMarkers(part)));
   }
 }
 function bubble(text,kind=''){
   const el=document.createElement('div');el.className='bubble '+kind;
   if(kind==='user')el.textContent=text;
   else{
-    const lines=String(text).split(/\r?\n/);let list=null;
+    const lines=String(text).replace(/\\(?=\*)/g,'').split(/\r?\n/);let list=null;
     for(let i=0;i<lines.length;i++){
-      const line=lines[i].trim();if(!line){list=null;continue;}
+      const line=lines[i].trim();if(/^\*{3,}$/.test(line))continue;if(!line){list=null;continue;}
       if(line.includes('|')&&i+1<lines.length&&/^\s*\|?\s*:?-{3,}/.test(lines[i+1])){
         const wrap=document.createElement('div');wrap.className='chat-table-wrap';const table=document.createElement('table');const cells=l=>l.trim().replace(/^\||\|$/g,'').split('|').map(x=>x.trim());
         const header=cells(line);const thead=table.createTHead(),hr=thead.insertRow();for(const h of header){const th=document.createElement('th');richInline(th,h);hr.append(th);}

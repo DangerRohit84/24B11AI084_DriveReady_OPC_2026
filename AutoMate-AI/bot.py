@@ -80,7 +80,7 @@ def renter_advice(db, chat, question, draft):
     recent_advice.move_to_end(chat)
     if len(recent_advice) > 256:
         recent_advice.popitem(last=False)
-    return reply[:3990]
+    return reply.replace(r"\*", "*").replace("*", "")[:3990]
 
 
 def open_booking_notice(db, chat, phone=None):
