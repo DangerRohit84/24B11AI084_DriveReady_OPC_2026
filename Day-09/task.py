@@ -43,14 +43,19 @@ def main():
     assert "no booking" in run(3, 17, "My bookings")
     run(3, 3, "/rent Sam | VIZ-01 | " + dates)
     run(3, 19, "+1 202-555-0108")
-    run(3, 20, "Submit request")
+    try:
+        run(3, 20, "Submit request")
+    except ValueError as error:
+        assert "unavailable" in str(error)
+    else:
+        raise AssertionError("Overlapping request accepted")
+    assert "VIZ-01" not in run(3, 21, "/quote Vizag | " + dates)
     assert "Owner access required" in run(2, 4, "/approve 1")
     run(1, 5, "/approve 1")
     run(1, 6, "/approve 1")
     assert "VIZ-01" not in run(3, 7, "/quote Vizag | " + dates)
-    run(1, 8, "/decline 2")
     assert rows == [1] and len(emails) == 1
-    assert [who for who, text in messages] == [1, 1, 2, 3]
+    assert [who for who, text in messages] == [1, 2]
     assert "Draft" in run(1, 9, "/promo weekend rentals")
     stamp = lambda value: value.replace("-", "").replace(" ", "").replace(":", "")
     assert "unavailable" in run(5, 30, f"/start trip_VIZ-01_{stamp(pickup)}_{stamp(dropoff)}")
@@ -70,19 +75,19 @@ def main():
     without_owner("+12025550110", 51)
     assert "submitted" in without_owner("Submit request", 52)
     assert "pending" in without_owner("My bookings", 53)
-    assert "Owner access required" in without_owner("/approve 4", 54)
+    assert "Owner access required" in without_owner("/approve 3", 54)
     assert "unexpected" not in messages
     assert "petrol" in without_owner("/ask What fuel does VIZ-12 use?", 55)
     assert "petrol" in without_owner("What fuel does VIZ-12 use?", 56)
     assert "petrol" in without_owner("Is it petrol or diesel?", 57)
     blocked = without_owner("Book VIZ-12", 58)
-    assert "#4 VIZ-12 - pending" in blocked and "Cancel car" in blocked
+    assert "#3 VIZ-12 - pending" in blocked and "Cancel car" in blocked
     assert "petrol" in without_owner("What fuel does it use?", 59)
     assert db.execute("SELECT pickup FROM rental_drafts WHERE chat=8").fetchone() is None
     assert "handed back" in without_owner("/ask Can I book a second car after approval?", 60)
-    assert "Cancel car #4" in [r[0] for r in choices(db,8,"My bookings")["keyboard"]]
-    assert "Confirm cancel #4" in without_owner("Cancel car #4",61)
-    assert "cancelled" in without_owner("Confirm cancel #4",62)
+    assert "Cancel car #3" in [r[0] for r in choices(db,8,"My bookings")["keyboard"]]
+    assert "Confirm cancel #3" in without_owner("Cancel car #3",61)
+    assert "cancelled" in without_owner("Confirm cancel #3",62)
     assert "cancelled" in without_owner("My bookings",63)
     assert "selected" in without_owner("Book VIZ-12",64)
     db.close()
