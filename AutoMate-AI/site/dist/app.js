@@ -124,18 +124,19 @@ $('history').onclick=async()=>{
       card.querySelector('h3').textContent=row.model;
       const badge=card.querySelector('.booking-state');
       badge.dataset.state=row.status;
-      badge.textContent=({pending:'Awaiting approval',approved:'Approved',declined:'Declined',returned:'Returned'})[row.status]||row.status;
+      badge.textContent=({pending:'Awaiting approval',approved:'Approved',declined:'Declined',returned:'Returned',cancelled:'Cancelled'})[row.status]||row.status;
       const [start,end,price]=card.querySelectorAll('dd');
       start.textContent=stamp.format(ist(row.pickup.replace(' ','T')));
       end.textContent=stamp.format(ist(row.dropoff.replace(' ','T')));
       price.textContent=money(row.total);
-      if(row.status==='approved'){
+      if(['approved','pending'].includes(row.status)){
+        const cancel=row.status==='pending';
         const button=document.createElement('button');
-        button.className='dark';button.textContent='Return car';
+        button.className='dark';button.textContent=cancel?'Cancel booking':'Return car';
         button.onclick=async()=>{
-          if(!confirm('Return '+row.model+' and release this reservation now?'))return;
+          if(!confirm(cancel?'Cancel your pending request for '+row.model+'?':'Return '+row.model+' and release this reservation now?'))return;
           button.disabled=true;
-          try{await api('return',{id:String(row.id)});await $('history').onclick();}
+          try{await api(cancel?'cancel':'return',{id:String(row.id)});await $('history').onclick();}
           catch(error){button.disabled=false;button.after(document.createTextNode(error.message));}
         };
         card.querySelector('article').append(button);

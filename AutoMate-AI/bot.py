@@ -10,7 +10,7 @@ from sheet_sync import write_sheet
 import requests
 from dotenv import load_dotenv
 
-from rentals import return_car, BRANDS, IST, connect, decide, mobile_number, local_time, quotes, request, window
+from rentals import cancel_booking, return_car, BRANDS, IST, connect, decide, mobile_number, local_time, quotes, request, window
 from datetime import date, datetime, timedelta
 
 ROOT = Path(__file__).resolve().parent
@@ -53,7 +53,10 @@ def choices(db, chat, message):
             buttons.append("Submit request")
         else:
             rows.append([{"text":"Share my mobile number", "request_contact":True}])
+    if message.startswith("Cancel car #"):
+        buttons.append("Confirm cancel #" + message.removeprefix("Cancel car #"))
     if message == "My bookings":
+        buttons.extend(f"Cancel car #{row[0]}" for row in db.execute("SELECT id FROM booking_history WHERE chat=? AND status='pending' ORDER BY id DESC", (chat,)))
         buttons.extend(f"Return car #{row[0]}" for row in db.execute(
             "SELECT id FROM booking_history WHERE chat=? AND status='approved' ORDER BY id DESC", (chat,)))
     buttons.extend(["Browse cars", "My bookings"])
@@ -92,7 +95,7 @@ def open_booking_notice(db, chat, phone=None):
             lines.append("An open request is linked to the supplied mobile number. Check the original booking channel or contact the owner.")
             continue
         if row["status"] == "pending":
-            action = "Wait for the owner to review or ask the owner to decline it."
+            action = "Tap My bookings, then Cancel car to withdraw it."
         else:
             action = "After handing back the car, select Return car in My bookings."
         lines.append(f"#{row['id']} {row['vehicle']} - {row['status']}. {action}")
@@ -124,6 +127,16 @@ def route(db, chat, owner, update_id, message, send, sheet, mail):
         return "\n\n".join(f"{BRANDS.get(r['id'], '')} {r['model']} ({r['id']}) — INR {r['daily']}/day\n"
                            f"{r['city']} · {r['body']} · {r['gearbox']}"
                            for r in db.execute("SELECT * FROM fleet ORDER BY daily DESC,id"))
+    if message.startswith("Cancel car #"):
+        number = int(message.removeprefix("Cancel car #"))
+        row = db.execute("SELECT status FROM booking_history WHERE id=? AND chat=?", (number, chat)).fetchone()
+        if not row or row["status"] != "pending":
+            return "Choose your own pending booking from My bookings."
+        return f"Cancel request #{number}? Tap Confirm cancel #{number} to withdraw it, or My bookings to go back."
+    if message.startswith("Confirm cancel #"):
+        number = int(message.removeprefix("Confirm cancel #"))
+        cancel_booking(db, number, chat=chat)
+        return f"Booking #{number} cancelled. Open My bookings or Browse cars."
     if message.startswith("Return car #"):
         number = int(message.removeprefix("Return car #"))
         return_car(db, number, chat=chat)

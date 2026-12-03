@@ -15,6 +15,7 @@ def connect(path):
     db = sqlite3.connect(path, timeout=10)
     db.row_factory = sqlite3.Row
     db.executescript("""
+        BEGIN IMMEDIATE;
         CREATE TABLE IF NOT EXISTS fleet (
             id TEXT PRIMARY KEY, model TEXT, city TEXT, body TEXT, gearbox TEXT, daily INTEGER);
         CREATE TABLE IF NOT EXISTS requests (
@@ -31,16 +32,33 @@ def connect(path):
         sheet_done INTEGER DEFAULT 0, mail_done INTEGER DEFAULT 0, notified INTEGER DEFAULT 0);
         CREATE TABLE IF NOT EXISTS rental_returns(
             booking INTEGER PRIMARY KEY REFERENCES requests(id), returned_at TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS rental_cancellations (booking INTEGER PRIMARY KEY REFERENCES requests(id), cancelled_at TEXT NOT NULL);
         CREATE VIEW IF NOT EXISTS booking_history AS
             SELECT r.id,r.alias,r.vehicle,r.pickup,r.dropoff,r.total,
-                CASE WHEN x.booking IS NULL THEN r.status ELSE 'returned' END AS status,
+                CASE WHEN z.booking IS NOT NULL THEN 'cancelled' WHEN x.booking IS NULL THEN r.status ELSE 'returned' END AS status,
                 x.returned_at,c.phone,w.session,t.chat
             FROM requests r LEFT JOIN rental_returns x ON x.booking=r.id
+            LEFT JOIN rental_cancellations z ON z.booking=r.id
             LEFT JOIN booking_contacts c ON c.booking=r.id
             LEFT JOIN web_requests w ON w.booking=r.id
             LEFT JOIN telegram_requests t ON t.booking=r.id;
         CREATE INDEX IF NOT EXISTS schedule ON requests(vehicle,status,pickup,dropoff);
+        COMMIT;
     """)
+    view = db.execute("SELECT sql FROM sqlite_master WHERE type='view' AND name='booking_history'").fetchone()[0]
+    if "rental_cancellations" not in view:
+        with db:
+            db.execute("BEGIN IMMEDIATE")
+            db.execute("DROP VIEW booking_history")
+            db.execute("""CREATE VIEW booking_history AS
+                SELECT r.id,r.alias,r.vehicle,r.pickup,r.dropoff,r.total,
+                CASE WHEN z.booking IS NOT NULL THEN 'cancelled' WHEN x.booking IS NULL THEN r.status ELSE 'returned' END AS status,
+                x.returned_at,c.phone,w.session,t.chat
+                FROM requests r LEFT JOIN rental_returns x ON x.booking=r.id
+                LEFT JOIN rental_cancellations z ON z.booking=r.id
+                LEFT JOIN booking_contacts c ON c.booking=r.id
+                LEFT JOIN web_requests w ON w.booking=r.id
+                LEFT JOIN telegram_requests t ON t.booking=r.id""")
     with db:
         db.executemany("INSERT OR IGNORE INTO fleet VALUES (?,?,?,?,?,?)", FLEET)
     return db
@@ -151,3 +169,15 @@ def return_car(db, number, *, session=None, chat=None, owner=False):
             db.execute("INSERT INTO rental_returns VALUES (?,?)",
                        (number, datetime.now(IST).isoformat(timespec="seconds")))
     return "returned"
+
+
+def cancel_booking(db, number, *, session=None, chat=None):
+    with db:
+        db.execute("BEGIN IMMEDIATE")
+        row = db.execute("SELECT status FROM booking_history WHERE id=? AND (session=? OR chat=?)", (number, session, chat)).fetchone()
+        if row is None or row["status"] not in ("pending", "cancelled"):
+            raise ValueError("Choose your own pending booking. Approved rentals require owner assistance or return after handover.")
+        if row["status"] == "pending":
+            db.execute("UPDATE requests SET status='declined' WHERE id=? AND status='pending'", (number,))
+            db.execute("INSERT INTO rental_cancellations VALUES (?,?)", (number, datetime.now(IST).isoformat(timespec="seconds")))
+    return "cancelled"
