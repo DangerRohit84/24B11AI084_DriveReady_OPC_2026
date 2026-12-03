@@ -113,7 +113,7 @@ function sessionReady(){
   return sessionPromise;
 }
 $('history').onclick=async()=>{
-  $('receipts').showModal();
+  if(!$('receipts').open)$('receipts').showModal();
   const list=$('bookingList');list.textContent='Checking the calendar...';
   try{
     await sessionReady();
@@ -136,11 +136,22 @@ $('history').onclick=async()=>{
       card.querySelector('h3').textContent=row.model;
       const badge=card.querySelector('.booking-state');
       badge.dataset.state=row.status;
-      badge.textContent=({pending:'Awaiting approval',approved:'Approved',declined:'Declined'})[row.status]||row.status;
+      badge.textContent=({pending:'Awaiting approval',approved:'Approved',declined:'Declined',returned:'Returned'})[row.status]||row.status;
       const [start,end,price]=card.querySelectorAll('dd');
       start.textContent=stamp.format(ist(row.pickup.replace(' ','T')));
       end.textContent=stamp.format(ist(row.dropoff.replace(' ','T')));
       price.textContent=money(row.total);
+      if(row.status==='approved'){
+        const button=document.createElement('button');
+        button.className='dark';button.textContent='Return car';
+        button.onclick=async()=>{
+          if(!confirm('Return '+row.model+' and release this reservation now?'))return;
+          button.disabled=true;
+          try{await api('return',{id:String(row.id)});await $('history').onclick();}
+          catch(error){button.disabled=false;button.after(document.createTextNode(error.message));}
+        };
+        card.querySelector('article').append(button);
+      }
       list.append(card);
     }
   }catch(error){list.textContent=error.message;}
@@ -163,7 +174,7 @@ document.querySelectorAll('.close').forEach(b=>b.onclick=()=>b.closest('dialog')
 fetch('fleet.json').then(response=>{
   if(!response.ok)throw Error('Fleet could not load.');
   return response.json();
-}).then(data=>{cars=data;for(const brand of [...new Set(data.map(c=>c.brand))].sort())$('brand').add(new Option(brand,brand));render();}).catch(()=>{$('status').textContent='Fleet unavailable. Refresh to try again.';});
+}).then(data=>{cars=data.sort((a,b)=>b.rate-a.rate||a.id.localeCompare(b.id));for(const brand of [...new Set(data.map(c=>c.brand))].sort())$('brand').add(new Option(brand,brand));render();}).catch(()=>{$('status').textContent='Fleet unavailable. Refresh to try again.';});
 
 if (['localhost','127.0.0.1'].includes(location.hostname)) {
   const ownerLink=$('ownerPortal');

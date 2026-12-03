@@ -26,6 +26,19 @@ def connect(path):
         CREATE TABLE IF NOT EXISTS web_requests (
             booking INTEGER PRIMARY KEY REFERENCES requests(id), session TEXT NOT NULL,
             token TEXT NOT NULL, UNIQUE(session, token));
+        CREATE TABLE IF NOT EXISTS telegram_requests (
+        booking INTEGER PRIMARY KEY, chat INTEGER, update_id INTEGER UNIQUE,
+        sheet_done INTEGER DEFAULT 0, mail_done INTEGER DEFAULT 0, notified INTEGER DEFAULT 0);
+        CREATE TABLE IF NOT EXISTS rental_returns(
+            booking INTEGER PRIMARY KEY REFERENCES requests(id), returned_at TEXT NOT NULL);
+        CREATE VIEW IF NOT EXISTS booking_history AS
+            SELECT r.id,r.alias,r.vehicle,r.pickup,r.dropoff,r.total,
+                CASE WHEN x.booking IS NULL THEN r.status ELSE 'returned' END AS status,
+                x.returned_at,c.phone,w.session,t.chat
+            FROM requests r LEFT JOIN rental_returns x ON x.booking=r.id
+            LEFT JOIN booking_contacts c ON c.booking=r.id
+            LEFT JOIN web_requests w ON w.booking=r.id
+            LEFT JOIN telegram_requests t ON t.booking=r.id;
         CREATE INDEX IF NOT EXISTS schedule ON requests(vehicle,status,pickup,dropoff);
     """)
     with db:
@@ -48,8 +61,8 @@ def window(pickup, dropoff):
     return start.strftime("%Y-%m-%d %H:%M"), end.strftime("%Y-%m-%d %H:%M"), (minutes + 1439) // 1440
 
 
-OVERLAP = """SELECT 1 FROM requests r WHERE r.vehicle=f.id AND r.status='approved'
-             AND r.pickup < ? AND r.dropoff > ?"""
+OVERLAP = """SELECT 1 FROM booking_history r WHERE r.vehicle=f.id AND r.status='approved'
+             AND r.pickup < ? AND (r.dropoff > ? OR r.dropoff <= strftime('%Y-%m-%d %H:%M','now','+330 minutes'))"""
 
 
 def quotes(db, city, pickup, dropoff, body="", gearbox="", budget=None):
@@ -81,6 +94,16 @@ def request(db, alias, vehicle, pickup, dropoff, telegram=None, web=None, phone=
         raise ValueError("Enter a renter alias.")
     start, end, days = window(pickup, dropoff)
     with db:
+        db.execute("BEGIN IMMEDIATE")
+        if web:
+            prior = db.execute("SELECT booking FROM web_requests WHERE session=? AND token=?", web).fetchone()
+            if prior:
+                return prior[0]
+        existing = db.execute("""SELECT 1 FROM booking_history WHERE status IN ('pending','approved')
+            AND (phone=? OR session=? OR chat=?)""",
+            (contact, web[0] if web else None, telegram[0] if telegram else None)).fetchone()
+        if existing:
+            raise ValueError("You already have an open booking. Check My bookings and return your approved car before requesting another.")
         row = db.execute(f"""INSERT INTO requests(alias,vehicle,pickup,dropoff,total)
             SELECT ?,f.id,?,?,daily*? FROM fleet f WHERE f.id=? AND NOT EXISTS ({OVERLAP})""",
             (alias.strip(), start, end, days, vehicle, end, start))
@@ -104,6 +127,11 @@ def decide(db, number, approve):
             raise ValueError("Choose a pending request.")
         if approve:
             window(row["pickup"], row["dropoff"])
+            other = db.execute("""SELECT 1 FROM booking_history a JOIN booking_history b
+                ON (a.phone=b.phone OR a.session=b.session OR a.chat=b.chat)
+                WHERE a.id=? AND b.id<>a.id AND b.status='approved'""", (number,)).fetchone()
+            if other:
+                raise ValueError("This renter already has an approved car to return.")
             conflict = db.execute(f"SELECT 1 FROM fleet f WHERE f.id=? AND EXISTS ({OVERLAP})",
                                   (row["vehicle"], row["dropoff"], row["pickup"])).fetchone()
             if conflict:
@@ -111,3 +139,15 @@ def decide(db, number, approve):
         status = "approved" if approve else "declined"
         db.execute("UPDATE requests SET status=? WHERE id=?", (status, number))
         return status
+
+def return_car(db, number, *, session=None, chat=None, owner=False):
+    with db:
+        db.execute("BEGIN IMMEDIATE")
+        row = db.execute("""SELECT status FROM booking_history WHERE id=?
+            AND (? OR session=? OR chat=?)""", (number, owner, session, chat)).fetchone()
+        if row is None or row["status"] not in ("approved", "returned"):
+            raise ValueError("Choose an approved booking from My bookings.")
+        if row["status"] == "approved":
+            db.execute("INSERT INTO rental_returns VALUES (?,?)",
+                       (number, datetime.now(IST).isoformat(timespec="seconds")))
+    return "returned"

@@ -102,7 +102,7 @@ def main():
         elif args.action == "new":
             intake(db, args.ai)
         elif args.action == "bookings":
-            rows = db.execute("SELECT r.*,c.phone FROM requests r LEFT JOIN booking_contacts c ON c.booking=r.id ORDER BY pickup,id").fetchall()
+            rows = db.execute("SELECT * FROM booking_history ORDER BY pickup,id").fetchall()
             for row in rows:
                 print(f"#{row['id']} {row['status']} | {row['alias']} | {row['vehicle']} | "
                       f"{row['pickup']} to {row['dropoff']} | INR {row['total']} | {row['phone'] or 'No contact recorded'}")

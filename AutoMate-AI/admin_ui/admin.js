@@ -17,7 +17,7 @@ function textNode(tag,text,cls){
 }
 function render(){
   const state=$('filter').value, list=$('rows');list.replaceChildren();
-  for(const r of rows.filter(r=>state==='all'||r.status===state||(state==='unsynced'&&r.status==='approved'&&!r.synced))){
+  for(const r of rows.filter(r=>state==='all'||r.status===state||(state==='unsynced'&&['approved','returned'].includes(r.status)&&!r.synced))){
     const card=document.createElement('article'), top=document.createElement('div');top.className='top';
     top.append(textNode('h3','#'+r.id+' '+r.model),textNode('span',r.status,'state'));card.append(top);
     card.append(textNode('p',r.alias+' | '+(r.phone||'No mobile on record')),textNode('p',r.pickup+' to '+r.dropoff+' IST'),textNode('strong','Base hire '+new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR',maximumFractionDigits:0}).format(r.total)));
@@ -32,7 +32,8 @@ function render(){
       };actions.append(b);
     };
     if(r.status==='pending'){add('Approve','approve');add('Decline','decline','secondary');}
-    if(r.status==='approved'){
+    if(r.status==='approved')add('Return car','return','secondary');
+    if(['approved','returned'].includes(r.status)){
       card.append(textNode('p',r.synced?'Google Sheets: synced':'Google Sheets: awaiting sync'));
       if(!r.synced)add('Sync to Sheets','sync');
     }
@@ -43,7 +44,7 @@ function render(){
 async function load(){
   const result=await api('list');rows=result.rows;
   $('connection').textContent=result.configured?'Configuration found. Check the connection to verify access.':'Setup required. Approvals are saved locally until you connect a workbook.';
-  $('counts').replaceChildren(...['pending','approved','declined'].map(s=>textNode('span',rows.filter(r=>r.status===s).length+' '+s)));
+  $('counts').replaceChildren(...['pending','approved','returned','declined'].map(s=>textNode('span',rows.filter(r=>r.status===s).length+' '+s)));
   render();
 }
 $('login').onsubmit=async e=>{

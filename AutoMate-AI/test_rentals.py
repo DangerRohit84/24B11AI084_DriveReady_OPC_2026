@@ -5,7 +5,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from threading import Barrier
 
-from rentals import IST, connect, decide, quotes, request
+from rentals import IST, connect, decide, quotes, request, return_car
 
 
 class RentalTests(unittest.TestCase):
@@ -28,6 +28,25 @@ class RentalTests(unittest.TestCase):
         self.assertTrue(quotes(self.db, "Vizag", end, after, budget=2100))
         with self.assertRaises(ValueError):
             request(self.db, "Late", "VIZ-01", start, end)
+
+    def test_one_open_booking_across_channels_and_return(self):
+        start, end, after = self.times
+        phone = "+12025550188"
+        args = ("Renter", "VIZ-01", start, end)
+        booking = request(self.db, *args, web=("browser", "submit"), phone=phone)
+        self.assertEqual(request(self.db, *args, web=("browser", "submit"), phone=phone), booking)
+        for next_phone in (phone, "+12025550189"):
+            with self.assertRaisesRegex(ValueError, "open booking"):
+                request(self.db, *args, web=("browser", "again"), phone=next_phone)
+        decide(self.db, booking, True)
+        with self.assertRaisesRegex(ValueError, "open booking"):
+            request(self.db, "Another alias", "VIZ-02", end, after, telegram=(9, 10), phone=phone)
+        with self.assertRaises(ValueError):
+            return_car(self.db, booking, session="another browser")
+        for _ in range(2):
+            self.assertEqual(return_car(self.db, booking, session="browser"), "returned")
+        self.assertTrue(any(r["id"]=="VIZ-01" for r in quotes(self.db, "Vizag", start, end)))
+        self.assertGreater(request(self.db, *args, telegram=(9, 10), phone=phone), booking)
 
     def test_simultaneous_owner_decisions(self):
         start, end, _ = self.times

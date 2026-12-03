@@ -126,3 +126,9 @@ open-ended questions and Telegram supports `/ask QUESTION`. Try
 the local demo catalog and calendar. With AI enabled, the service sends the
 question, selected vehicle ID and fleet quote data to Groq. Renter contact
 records stay in the booking database.
+
+The fleet browser and Telegram browse list show the highest daily rates first.
+A renter can have one pending or approved booking at a time. The system checks
+the normalized mobile number plus the browser session or Telegram chat. In
+My bookings, select **Return car** after returning the vehicle. This releases
+the reservation immediately. Owners can also record a return in the portal.

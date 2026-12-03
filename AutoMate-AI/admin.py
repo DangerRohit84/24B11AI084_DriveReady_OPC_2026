@@ -9,7 +9,7 @@ import sqlite3
 from gspread.exceptions import APIError
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
-from rentals import connect, decide
+from rentals import connect, decide, return_car
 from sheet_sync import ROOT, exported, settings, worksheet, write_sheet
 
 
@@ -30,8 +30,8 @@ def owner_key():
 def dashboard(db):
     config = settings()
     synced = exported(config[0])
-    rows = db.execute("""SELECT r.id,r.alias,r.pickup,r.dropoff,r.status,r.total,f.model,c.phone
-        FROM requests r JOIN fleet f ON f.id=r.vehicle LEFT JOIN booking_contacts c ON c.booking=r.id
+    rows = db.execute("""SELECT r.id,r.alias,r.pickup,r.dropoff,r.status,r.total,f.model,r.phone
+        FROM booking_history r JOIN fleet f ON f.id=r.vehicle
         ORDER BY r.id DESC""")
     return {"configured": all(config), "rows": [dict(row, synced=row["id"] in synced) for row in rows]}
 
@@ -51,6 +51,9 @@ def dispatch(db, action, args):
             return {"message": "Read-only access. Share the workbook with the service account as Editor, then retry sync."}
         return {"message": "Workbook is editable. Use Sync to Sheets on an approved booking to verify the Rentals tab."}
     number = int(args.get("id", 0))
+    if action == "return":
+        return_car(db, number, owner=True)
+        return {"message": f"Booking #{number} returned."}
     if action in ("approve", "decline"):
         status = decide(db, number, action == "approve")
         if status == "declined":
@@ -92,7 +95,7 @@ class Handler(SimpleHTTPRequestHandler):
 
     def do_POST(self):
         action = self.path.removeprefix("/api/")
-        if self.path != "/api/" + action or action not in {"list","check","approve","decline","sync"}:
+        if self.path != "/api/" + action or action not in {"list","check","approve","decline","sync","return"}:
             return self.reply(404, {"error":"Unknown action."})
         supplied = self.headers.get("Authorization", "").encode()
         if not hmac.compare_digest(supplied, self.server.authorization):

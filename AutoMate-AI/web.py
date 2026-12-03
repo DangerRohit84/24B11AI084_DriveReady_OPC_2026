@@ -11,7 +11,7 @@ import secrets
 import sqlite3
 from urllib.parse import urlsplit
 
-from rentals import connect, quotes, request
+from rentals import connect, quotes, request, return_car
 
 ROOT = Path(__file__).resolve().parent
 
@@ -36,7 +36,7 @@ class Desk(SimpleHTTPRequestHandler):
 
     def do_POST(self):
         path = urlsplit(self.path).path
-        if path not in {"/api/quote", "/api/book", "/api/bookings", "/api/ask"}:
+        if path not in {"/api/quote", "/api/book", "/api/bookings", "/api/ask", "/api/return"}:
             return self.reply(404, {"error": "Unknown endpoint."})
         if self.headers.get_content_type() != "application/json":
             return self.reply(415, {"error": "Send a JSON request."})
@@ -54,8 +54,10 @@ class Desk(SimpleHTTPRequestHandler):
                 if path == "/api/bookings":
                     session = session or secrets.token_urlsafe(32)
                     result = [dict(r) for r in db.execute("""SELECT r.id,r.vehicle,f.model,r.pickup,r.dropoff,r.total,r.status
-                        FROM web_requests w JOIN requests r ON r.id=w.booking JOIN fleet f ON f.id=r.vehicle
+                        FROM booking_history r JOIN fleet f ON f.id=r.vehicle
                         WHERE session=? ORDER BY r.id DESC LIMIT 20""", (session,))]
+                elif path == "/api/return":
+                    result = {"status": return_car(db, int(args["id"]), session=session)}
                 elif path == "/api/ask":
                     from rental_chat import answer
                     result = {"answer": answer(db, args)}

@@ -8,7 +8,7 @@ from sheet_sync import write_sheet
 import requests
 from dotenv import load_dotenv
 
-from rentals import BRANDS, IST, connect, decide, mobile_number, local_time, quotes, request, window
+from rentals import return_car, BRANDS, IST, connect, decide, mobile_number, local_time, quotes, request, window
 from datetime import date, datetime, timedelta
 
 ROOT = Path(__file__).resolve().parent
@@ -19,9 +19,6 @@ HELP = ("Use /rates or /quote CITY | PICKUP | RETURN. Use YYYY-MM-DD HH:MM IST. 
 def setup(db):
     db.execute("CREATE TABLE IF NOT EXISTS date_picker(chat INTEGER PRIMARY KEY, day TEXT)")
     db.execute("CREATE TABLE IF NOT EXISTS renter_contacts(chat INTEGER PRIMARY KEY, phone TEXT)")
-    db.execute("""CREATE TABLE IF NOT EXISTS telegram_requests (
-        booking INTEGER PRIMARY KEY, chat INTEGER, update_id INTEGER UNIQUE,
-        sheet_done INTEGER DEFAULT 0, mail_done INTEGER DEFAULT 0, notified INTEGER DEFAULT 0)""")
     db.execute("CREATE TABLE IF NOT EXISTS telegram_cursor (id INTEGER PRIMARY KEY, offset INTEGER)")
     db.execute("""CREATE TABLE IF NOT EXISTS rental_drafts (
         chat INTEGER PRIMARY KEY, vehicle TEXT, pickup TEXT, dropoff TEXT, alias TEXT)""")
@@ -30,7 +27,7 @@ def setup(db):
 def choices(db, chat, message):
     buttons = []
     if message in ("Browse cars", "/cars"):
-        buttons = [f"Book {r['id']} {r['model']}" for r in db.execute("SELECT * FROM fleet ORDER BY daily,id")]
+        buttons = [f"Book {r['id']} {r['model']}" for r in db.execute("SELECT * FROM fleet ORDER BY daily DESC,id")]
     draft = db.execute("SELECT * FROM rental_drafts WHERE chat=?", (chat,)).fetchone()
     rows = []
     if draft and not draft["dropoff"]:
@@ -54,6 +51,9 @@ def choices(db, chat, message):
             buttons.append("Submit request")
         else:
             rows.append([{"text":"Share my mobile number", "request_contact":True}])
+    if message == "My bookings":
+        buttons.extend(f"Return car #{row[0]}" for row in db.execute(
+            "SELECT id FROM booking_history WHERE chat=? AND status='approved' ORDER BY id DESC", (chat,)))
     buttons.extend(["Browse cars", "My bookings"])
     return {"keyboard": rows + [[label] for label in buttons], "resize_keyboard": True}
 
@@ -77,10 +77,13 @@ def route(db, chat, owner, update_id, message, send, sheet, mail):
             return "Welcome to AutoMate AI. Tap Browse cars to see the demo fleet and daily rates."
         return "\n\n".join(f"{BRANDS.get(r['id'], '')} {r['model']} ({r['id']}) — INR {r['daily']}/day\n"
                            f"{r['city']} · {r['body']} · {r['gearbox']}"
-                           for r in db.execute("SELECT * FROM fleet ORDER BY daily"))
+                           for r in db.execute("SELECT * FROM fleet ORDER BY daily DESC,id"))
+    if message.startswith("Return car #"):
+        number = int(message.removeprefix("Return car #"))
+        return_car(db, number, chat=chat)
+        return f"Booking #{number} returned."
     if message == "My bookings":
-        rows = db.execute("""SELECT r.* FROM requests r JOIN telegram_requests t ON r.id=t.booking
-            WHERE t.chat=? ORDER BY r.id DESC LIMIT 10""", (chat,))
+        rows = db.execute("""SELECT * FROM booking_history WHERE chat=? ORDER BY id DESC LIMIT 10""", (chat,))
         return "\n".join(f"#{r['id']} {r['vehicle']} · {r['status']} · {r['pickup']} to {r['dropoff']} · INR {r['total']}"
                          for r in rows) or "You have no booking requests yet."
     if command == "Book" and args:
@@ -139,7 +142,7 @@ def route(db, chat, owner, update_id, message, send, sheet, mail):
         return str(chat)
     if command == "/rates":
         return "\n".join(f"{r['id']} {r['model']}: INR {r['daily']}/day"
-                          for r in db.execute("SELECT * FROM fleet ORDER BY daily"))
+                          for r in db.execute("SELECT * FROM fleet ORDER BY daily DESC,id"))
     if command == "/quote":
         city, start, end = [v.strip() for v in args.split("|")]
         rows = quotes(db, city, start, end)
