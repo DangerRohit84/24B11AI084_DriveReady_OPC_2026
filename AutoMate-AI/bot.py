@@ -8,7 +8,7 @@ import gspread
 import requests
 from dotenv import load_dotenv
 
-from rentals import IST, connect, decide, local_time, quotes, request, window
+from rentals import IST, connect, decide, mobile_number, local_time, quotes, request, window
 from datetime import date, datetime, timedelta
 
 ROOT = Path(__file__).resolve().parent
@@ -50,8 +50,10 @@ def choices(db, chat, message):
             rows = [days[i:i+3] for i in range(0,7,3)]
             rows.append([f"Dates from {(start+timedelta(days=7)).isoformat()}"])
     if draft and draft["alias"]:
-        buttons.append("Submit request")
-        rows.append([{"text":"Share my phone (optional)", "request_contact":True}])
+        if db.execute("SELECT 1 FROM renter_contacts WHERE chat=?", (chat,)).fetchone():
+            buttons.append("Submit request")
+        else:
+            rows.append([{"text":"Share my mobile number", "request_contact":True}])
     buttons.extend(["Browse cars", "My bookings"])
     return {"keyboard": rows + [[label] for label in buttons], "resize_keyboard": True}
 
@@ -125,9 +127,12 @@ def route(db, chat, owner, update_id, message, send, sheet, mail):
                 if not message.strip() or "|" in message:
                     return "Enter a name or alias without a pipe character."
                 db.execute("UPDATE rental_drafts SET alias=? WHERE chat=?", (message.strip(), chat))
-                return f"{draft['vehicle']} from {draft['pickup']} to {draft['dropoff']} IST. Tap Submit request for owner review."
+                return f"{draft['vehicle']} from {draft['pickup']} to {draft['dropoff']} IST. Share or type your mobile number so the owner can contact you about pickup."
         if message != "Submit request":
-            return "Tap Submit request or Browse cars to start again."
+            phone = mobile_number(message)
+            with db:
+                db.execute("INSERT OR REPLACE INTO renter_contacts VALUES (?,?)", (chat, phone))
+            return "Mobile number received. Tap Submit request for owner review."
         args = " | ".join(draft[k] for k in ("alias", "vehicle", "pickup", "dropoff"))
         command = "/rent"
     if command == "/myid":
@@ -147,7 +152,13 @@ def route(db, chat, owner, update_id, message, send, sheet, mail):
         if existing:
             number = existing[0]
         else:
-            number = request(db, alias, car.upper(), start, end, telegram=(chat, update_id))
+            contact = db.execute("SELECT phone FROM renter_contacts WHERE chat=?", (chat,)).fetchone()
+            if not contact:
+                window(start, end)
+                with db:
+                    db.execute("INSERT OR REPLACE INTO rental_drafts VALUES (?,?,?,?,?)", (chat, car.upper(), start, end, alias))
+                return "Share or type your mobile number for pickup communication, then tap Submit request."
+            number = request(db, alias, car.upper(), start, end, telegram=(chat, update_id), phone=contact[0])
         total = db.execute("SELECT total FROM requests WHERE id=?", (number,)).fetchone()[0]
         contact = db.execute("SELECT phone FROM renter_contacts WHERE chat=?", (chat,)).fetchone()
         phone = f" Contact: {contact[0]}." if contact else ""
@@ -160,8 +171,8 @@ def route(db, chat, owner, update_id, message, send, sheet, mail):
     if command == "/pending":
         if chat != owner:
             return "Owner access required."
-        rows = db.execute("SELECT * FROM requests WHERE status='pending' ORDER BY id DESC LIMIT 20")
-        return "\n".join(f"#{r['id']} {r['alias']} | {r['vehicle']} | {r['pickup']} to {r['dropoff']}" for r in rows) or "No pending bookings."
+        rows = db.execute("SELECT r.*,c.phone FROM requests r LEFT JOIN booking_contacts c ON c.booking=r.id WHERE status='pending' ORDER BY id DESC LIMIT 20")
+        return "\n".join(f"#{r['id']} {r['alias']} | {r['vehicle']} | {r['pickup']} to {r['dropoff']} | {r['phone'] or 'No contact recorded'}" for r in rows) or "No pending bookings."
     if command in ("/approve", "/decline", "/promo"):
         if chat != owner:
             return "Owner access required."
@@ -251,8 +262,8 @@ def main():
                 if msg["contact"].get("user_id") == chat:
                     with db:
                         db.execute("INSERT OR REPLACE INTO renter_contacts VALUES (?,?)",
-                                   (chat,msg["contact"]["phone_number"]))
-                    send(chat, "Your contact number is available to the rental owner. Tap Submit request to continue.")
+                                   (chat,"+" + msg["contact"]["phone_number"].lstrip("+")))
+                    api("sendMessage", chat_id=chat, text="Mobile number received. Tap Submit request to continue.", reply_markup=choices(db, chat, ""))
             elif msg.get("chat", {}).get("type") == "private" and "text" in msg:
                 chat = msg["chat"]["id"]
                 try:

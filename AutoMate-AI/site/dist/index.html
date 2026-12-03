@@ -7,6 +7,10 @@
 <section class="help"><div><small>RENTAL ASSISTANT</small><h2>Have a car in mind?</h2><p>Ask about a model, its condition, distance allowance or deposit.</p></div><button class="primary ask">Ask AutoMate</button></section></main>
 <footer>AutoMate AI · Vizag <a href="photos/credits.txt">Photo credits</a></footer>
 <dialog id="details"><button class="close" aria-label="Close vehicle details">×</button><div id="vehicle"></div></dialog>
-<dialog id="receipts"><button class="close" aria-label="Close bookings">&times;</button><h2>My bookings</h2><p>Requests made in this browser.</p><div id="bookingList" aria-live="polite"></div></dialog>
+<dialog id="receipts" aria-labelledby="historyTitle">
+<div class="receipt-head"><button class="close" aria-label="Close bookings">&times;</button><h2 id="historyTitle">My bookings</h2><p>Rental requests from this browser</p></div>
+<div id="bookingList" aria-live="polite"></div>
+</dialog>
+<template id="bookingCard"><article class="booking-card"><div class="booking-car"><img alt=""><div><span class="booking-ref"></span><h3></h3></div><strong class="booking-state"></strong></div><dl><div><dt>Pickup &middot; IST</dt><dd></dd></div><div><dt>Return &middot; IST</dt><dd></dd></div><div><dt>Base hire</dt><dd></dd></div></dl></article></template>
 <dialog id="chat"><button class="close" aria-label="Close assistant">×</button><small>VIZAG RENTAL DESK</small><h2>AutoMate assistant</h2><div id="messages" aria-live="polite"></div><div id="suggestions"></div><form id="chatForm"><input id="question" aria-label="Your question" placeholder="Ask about your rental…" required><button class="dark">Send</button></form></dialog>
 </body></html>

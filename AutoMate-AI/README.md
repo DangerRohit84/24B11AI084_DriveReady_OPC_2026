@@ -3,13 +3,13 @@
 The website in `site/dist` offers model photographs, rental terms, condition
 disclosures, a guided assistant and trip date pickers. Run `python web.py` from this folder and open
 `http://127.0.0.1:8765`. Choose dates, check availability, open a car, enter a
-name and select **Request this car**. **My bookings** in the same browser shows
+name and mobile number and select **Request this car**. **My bookings** in the same browser shows
 the owner's decision. Clearing browser cookies removes access to that history.
 The website, Telegram bot and operator console share the same SQLite calendar.
 The browser assistant uses guided replies for fleet and booking questions. Model photos
 are references. Replace them with actual fleet photos and inspection records
 before offering a real vehicle. In Telegram, renters can also pick dates and
-times using buttons and optionally share their own phone number with the owner.
+times using buttons and share their own mobile number with the owner.
 
 The rental operator console turns a trip enquiry into a fleet shortlist, a rupee quote and an owner-reviewed booking. The demo uses three fictional cars in Vizag. All times are local IST. The SQLite calendar persists between sessions.
 
@@ -19,7 +19,7 @@ The rental operator console turns a trip enquiry into a fleet shortlist, a rupee
 
 Send /start, tap **Browse cars**, and choose a model at its listed daily rate.
 Enter pickup and return times to check availability and see the base hire.
-Enter a renter alias, then tap **Submit request**. **My bookings** shows the
+Enter a renter alias and share or type a mobile number for pickup, then tap **Submit request**. **My bookings** shows the
 latest ten requests and their approval status for the current chat.
 
 Run `python bot.py` from this folder to open the private-chat rental desk.

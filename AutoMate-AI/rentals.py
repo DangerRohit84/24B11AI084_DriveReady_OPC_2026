@@ -1,4 +1,5 @@
 """Single-operator rental quotes and atomic booking decisions."""
+import re
 import sqlite3
 from datetime import datetime, timedelta, timezone
 
@@ -20,6 +21,8 @@ def connect(path):
             id INTEGER PRIMARY KEY, alias TEXT, vehicle TEXT REFERENCES fleet(id),
             pickup TEXT, dropoff TEXT, total INTEGER,
             status TEXT DEFAULT 'pending' CHECK(status IN ('pending','approved','declined')));
+        CREATE TABLE IF NOT EXISTS booking_contacts (
+            booking INTEGER PRIMARY KEY REFERENCES requests(id), phone TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS web_requests (
             booking INTEGER PRIMARY KEY REFERENCES requests(id), session TEXT NOT NULL,
             token TEXT NOT NULL, UNIQUE(session, token));
@@ -60,7 +63,20 @@ def quotes(db, city, pickup, dropoff, body="", gearbox="", budget=None):
         (days, city, body, body, gearbox, gearbox, budget, days, budget, end, start)).fetchall()
 
 
-def request(db, alias, vehicle, pickup, dropoff, telegram=None, web=None):
+def mobile_number(value):
+    number = re.sub(r"[ ()-]", "", value.strip())
+    if re.fullmatch(r"[6-9][0-9]{9}", number):
+        return "+91" + number
+    if re.fullmatch(r"91[6-9][0-9]{9}", number):
+        return "+" + number
+    if re.fullmatch(r"\+[1-9][0-9]{7,14}", number) and (
+            not number.startswith("+91") or re.fullmatch(r"\+91[6-9][0-9]{9}", number)):
+        return number
+    raise ValueError("Enter a 10-digit Indian mobile number or an international number with its country code.")
+
+
+def request(db, alias, vehicle, pickup, dropoff, telegram=None, web=None, phone=""):
+    contact = mobile_number(phone) if phone or telegram or web else None
     if not alias.strip():
         raise ValueError("Enter a renter alias.")
     start, end, days = window(pickup, dropoff)
@@ -70,6 +86,8 @@ def request(db, alias, vehicle, pickup, dropoff, telegram=None, web=None):
             (alias.strip(), start, end, days, vehicle, end, start))
         if row.rowcount != 1:
             raise ValueError("Car unavailable. Search again for alternatives.")
+        if contact:
+            db.execute("INSERT INTO booking_contacts VALUES (?,?)", (row.lastrowid, contact))
         if web is not None:
             db.execute("INSERT INTO web_requests VALUES (?,?,?)", (row.lastrowid, *web))
         if telegram is not None:

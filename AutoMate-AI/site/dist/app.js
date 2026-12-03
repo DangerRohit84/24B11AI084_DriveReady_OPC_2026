@@ -32,7 +32,7 @@ function detail(c){
   if(d){
     const form=document.createElement('form');
     form.className='request-form';
-    form.innerHTML='<label>Your name or alias<input name="alias" required maxlength="80" autocomplete="given-name"></label><button class="dark">Request this car</button><p role="status"></p>';
+    form.innerHTML='<label>Your name or alias<input name="alias" required maxlength="80" autocomplete="given-name"></label><label>Mobile number<input name="phone" type="tel" autocomplete="tel" required maxlength="32" placeholder="+91" aria-describedby="phoneReason"></label><span id="phoneReason">The rental owner can use this number to arrange your pickup.</span><button class="dark">Request this car</button><p role="status"></p>';
     const button=form.querySelector('button'), message=form.querySelector('p');
     const trip={pickup:$('start').value,dropoff:$('end').value};
     const token=crypto.randomUUID();
@@ -41,9 +41,10 @@ function detail(c){
       button.disabled=true;
       try{
         await sessionReady();
-        const receipt=await api('book',{...trip,vehicle:c.id,alias:form.elements.alias.value,token});
+        const receipt=await api('book',{...trip,vehicle:c.id,alias:form.elements.alias.value,phone:form.elements.phone.value,token});
         message.textContent='Request #'+receipt.id+' submitted for owner review. Open My bookings to check the decision.';
         form.elements.alias.disabled=true;
+        form.elements.phone.disabled=true;
         button.textContent='Request submitted';
       }catch(error){message.textContent=error.message;button.disabled=false;}
     };
@@ -60,8 +61,8 @@ function detail(c){
 }
 function bubble(text,kind=''){const p=document.createElement('p');p.className='bubble '+kind;p.textContent=text;$('messages').append(p);p.scrollIntoView({block:'nearest'});}
 function prompts(items){$('suggestions').replaceChildren();for(const t of items){const b=document.createElement('button');b.textContent=t;b.onclick=()=>answer(t);$('suggestions').append(b);}}
-function chat(greeting){$('chat').showModal();if(greeting||!$('messages').children.length)bubble(greeting||'Where would you like to start? I can compare cars, explain a rate or help check a trip.');prompts(['Compare cars','Trip price','Car condition','Book a car']);}
-function answer(text){
+function chat(greeting){$('chat').showModal();if(greeting||!$('messages').children.length)bubble(greeting||'Where would you like to start? I can compare cars, explain a rate or help check a trip.');prompts(['Check availability','Compare cars','Car condition','Book a car']);}
+async function answer(text){
   bubble(text,'user');let q=text.toLowerCase();
   const c=cars.find(x=>q.includes(x.model.split(' ')[0].toLowerCase()) || (x.image==='i10' && q.includes('i10')));
   if(c){selected=c;if(pending){q+=' '+pending;pending='';}}
@@ -69,7 +70,16 @@ function answer(text){
   if(/condition|issue|scratch|damage|tyre|inspection|photo/.test(q)){
     if(!selected){pending='condition';bubble('Which car should I check?');prompts(cars.map(x=>x.model));return;}
     bubble(name+' has a model reference photo. Its inspection, damage and maintenance records are pending. Ask the owner for recent exterior, cabin and tyre photos before confirming.');
-  }else if(/book|available|availability/.test(q)){
+  }else if(/available|availability|free for/.test(q)){
+    if(!days()){bubble('Choose future pickup and return dates in the trip picker first.');return;}
+    try{
+      const rows=await api('quote',{pickup:$('start').value,dropoff:$('end').value});
+      const match=c?rows.filter(row=>row.id===c.id):rows;
+      bubble(match.length?'Available for your selected dates:\n'+match.map(row=>row.model+' - '+money(row.total)+' base hire').join('\n'):'No matching car is available for those dates. Try a different car or change the dates.');
+      prompts(match.length?match.map(row=>'Book '+row.model):['Compare cars']);
+    }catch(error){bubble(error.message);}
+    return;
+  }else if(/book/.test(q)){
     if(!selected){pending='book';bubble('Which car would you like for your trip?');prompts(cars.map(x=>x.model));return;}
     $('chat').close();detail(selected);return;
   }else if(/deposit|fuel|distance|kilomet|allowance/.test(q))bubble('Demo terms: ₹2,000 refundable deposit, 120 km per billable day and ₹10 for each extra kilometre. Fuel and tolls are paid separately.');
@@ -103,11 +113,30 @@ $('history').onclick=async()=>{
   try{
     await sessionReady();
     const rows=await api('bookings');
-    list.textContent=rows.length?'':'No booking requests in this browser yet.';
+    list.replaceChildren();
+    if(!rows.length){
+      const empty=document.createElement('section');
+      empty.className='empty-bookings';
+      empty.innerHTML='<h3>No trips booked yet</h3><p>Pick your dates and request a car. You can follow its approval here.</p><a class="dark" href="#trip">Find a car</a>';
+      empty.querySelector('a').onclick=()=>$('receipts').close();
+      list.append(empty);
+    }
+    const stamp=new Intl.DateTimeFormat('en-IN',{day:'numeric',month:'short',year:'numeric',hour:'numeric',minute:'2-digit',timeZone:'Asia/Kolkata'});
     for(const row of rows){
-      const line=document.createElement('p');
-      line.textContent='#'+row.id+' '+row.model+' | '+row.status+' | '+row.pickup+' to '+row.dropoff+' IST | '+money(row.total);
-      list.append(line);
+      const card=$('bookingCard').content.cloneNode(true);
+      const car=cars.find(item=>item.id===row.vehicle);
+      const photo=card.querySelector('img');
+      if(car)photo.src='photos/'+car.image+'.jpg';else photo.remove();
+      card.querySelector('.booking-ref').textContent='Request #'+row.id;
+      card.querySelector('h3').textContent=row.model;
+      const badge=card.querySelector('.booking-state');
+      badge.dataset.state=row.status;
+      badge.textContent=({pending:'Awaiting approval',approved:'Approved',declined:'Declined'})[row.status]||row.status;
+      const [start,end,price]=card.querySelectorAll('dd');
+      start.textContent=stamp.format(ist(row.pickup.replace(' ','T')));
+      end.textContent=stamp.format(ist(row.dropoff.replace(' ','T')));
+      price.textContent=money(row.total);
+      list.append(card);
     }
   }catch(error){list.textContent=error.message;}
 };

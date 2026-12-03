@@ -53,7 +53,7 @@ class Desk(SimpleHTTPRequestHandler):
             with closing(connect(self.server.database)) as db:
                 if path == "/api/bookings":
                     session = session or secrets.token_urlsafe(32)
-                    result = [dict(r) for r in db.execute("""SELECT r.id,f.model,r.pickup,r.dropoff,r.total,r.status
+                    result = [dict(r) for r in db.execute("""SELECT r.id,r.vehicle,f.model,r.pickup,r.dropoff,r.total,r.status
                         FROM web_requests w JOIN requests r ON r.id=w.booking JOIN fleet f ON f.id=r.vehicle
                         WHERE session=? ORDER BY r.id DESC LIMIT 20""", (session,))]
                 elif path == "/api/quote":
@@ -68,7 +68,7 @@ class Desk(SimpleHTTPRequestHandler):
                     if not re.fullmatch(r"[A-Za-z0-9-]{16,64}", token):
                         raise ValueError("Refresh the booking form.")
                     try:
-                        number = request(db, alias, args["vehicle"], args["pickup"], args["dropoff"], web=(session, token))
+                        number = request(db, alias, args["vehicle"], args["pickup"], args["dropoff"], web=(session, token), phone=args.get("phone", ""))
                     except sqlite3.IntegrityError:
                         previous = db.execute("SELECT booking FROM web_requests WHERE session=? AND token=?", (session, token)).fetchone()
                         if not previous:

@@ -4,7 +4,7 @@ import sqlite3
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from rentals import IST, connect, decide, quotes, request, window
+from rentals import IST, connect, decide, mobile_number, quotes, request, window
 
 ROOT = Path(__file__).resolve().parent
 
@@ -71,7 +71,7 @@ def intake(db, ai=False, message=None):
     if chosen not in {row["id"] for row in matches}:
         raise ValueError("Choose a car from the quoted list.")
     alias = input("Renter alias for the request: ")
-    number = request(db, alias, chosen, pickup, dropoff)
+    number = request(db, alias, chosen, pickup, dropoff, phone=mobile_number(input("Contact mobile number: ")))
     print(f"Request #{number} pending owner review.")
     return number
 
@@ -102,10 +102,10 @@ def main():
         elif args.action == "new":
             intake(db, args.ai)
         elif args.action == "bookings":
-            rows = db.execute("SELECT * FROM requests ORDER BY pickup,id").fetchall()
+            rows = db.execute("SELECT r.*,c.phone FROM requests r LEFT JOIN booking_contacts c ON c.booking=r.id ORDER BY pickup,id").fetchall()
             for row in rows:
                 print(f"#{row['id']} {row['status']} | {row['alias']} | {row['vehicle']} | "
-                      f"{row['pickup']} to {row['dropoff']} | INR {row['total']}")
+                      f"{row['pickup']} to {row['dropoff']} | INR {row['total']} | {row['phone'] or 'No contact recorded'}")
             if not rows:
                 print("No booking requests yet.")
         else:
