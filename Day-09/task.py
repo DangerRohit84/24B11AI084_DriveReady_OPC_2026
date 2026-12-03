@@ -11,6 +11,7 @@ from rentals import IST, connect, request
 def main():
     db = connect(":memory:")
     setup(db)
+    assert db.execute("SELECT count(*) FROM fleet").fetchone()[0] == 30
     messages, rows, emails = [], [], []
     def run(chat, update, message):
         reply = route(db, chat, 1, update, message,
@@ -23,6 +24,7 @@ def main():
     assert "4200" in run(2, 1, "/quote Vizag | " + dates)
     assert "2100/day" in run(2, 10, "Browse cars")
     button = choices(db, 2, "Browse cars")["keyboard"][0][0]
+    assert "VIZ-30" in run(3, 40, "/rates")
     run(2, 11, button)
     pickup, dropoff = dates.split(" | ")
     for day, text in enumerate([pickup, dropoff]):
