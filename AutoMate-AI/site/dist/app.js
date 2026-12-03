@@ -14,10 +14,15 @@ function days(){
 }
 function render(){
   $('cars').replaceChildren();
-  for(const c of cars.filter(x=>(!$('brand').value || x.brand===$('brand').value) && (!availability || availability.some(row=>row.id===x.id)) && ($('filter').selectedIndex===0||x.gear===$('filter').value))){
+  for(const c of cars.filter(x=>(!$('brand').value || x.brand===$('brand').value) && ($('filter').selectedIndex===0||x.gear===$('filter').value))){
     const card=document.createElement('article');card.className='card';
     card.innerHTML='<img src="photos/'+c.image+'.jpg" alt="'+c.model+' model reference"><div class="info"><small>'+c.brand+' / '+c.body.toUpperCase()+'</small><h3>'+c.model+'</h3><p>'+c.gear+' · Vizag</p><div class="price"><strong>'+(priced&&days()?money(days()*c.rate)+' / trip':money(c.rate)+' / day')+'</strong><button>View car</button></div></div>';
-    card.querySelector('button').onclick=()=>detail(c);const photo=card.querySelector('img');photo.tabIndex=0;photo.setAttribute('role','button');photo.setAttribute('aria-label','View '+c.model+' and book');photo.onclick=()=>detail(c);photo.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();detail(c);}};$('cars').append(card);
+    const unavailable=availability!==null&&!availability.some(row=>row.id===c.id);
+    const photo=card.querySelector('img'),book=card.querySelector('button');
+    if(unavailable){
+      card.classList.add('reserved-car');const frame=document.createElement('div');frame.className='reserved-photo';photo.replaceWith(frame);frame.append(photo);const label=document.createElement('span');label.className='reserved-label';label.textContent='NOT AVAILABLE';frame.append(label);book.textContent='Not available';book.disabled=true;book.title='Reserved for the selected dates';$('cars').append(card);continue;
+    }
+    book.onclick=()=>detail(c);photo.tabIndex=0;photo.setAttribute('role','button');photo.setAttribute('aria-label','View '+c.model+' and book');photo.onclick=()=>detail(c);photo.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();detail(c);}};$('cars').append(card);
   }
 }
 async function detail(c){
@@ -66,22 +71,22 @@ function bubble(text,kind=''){const p=document.createElement('p');p.className='b
 function prompts(items){$('suggestions').replaceChildren();for(const t of items){const b=document.createElement('button');b.textContent=t;b.onclick=()=>answer(t);$('suggestions').append(b);}}
 function chat(greeting){$('chat').showModal();if(greeting||!$('messages').children.length)bubble(greeting||'Where would you like to start? I can compare cars, explain a rate or help check a trip.');prompts(['Check availability','Compare cars','Car condition','Book a car']);}
 let inlineBooking=null;
-function chatCarCards(rows){
+function chatCarCards(rows,checked=false){
   const grid=document.createElement('div');grid.className='chat-car-grid';
-  for(const row of rows){
-    const car=cars.find(c=>c.id===row.id);if(!car)continue;
+  for(const car of (checked?cars:rows.map(row=>cars.find(c=>c.id===row.id)).filter(Boolean))){
+    const unavailable=checked&&!rows.some(row=>row.id===car.id);
     const b=document.createElement('button');b.type='button';b.className='chat-car';
     const img=document.createElement('img');img.src='photos/'+car.image+'.jpg';img.alt=car.model+' reference photo';
     const label=document.createElement('strong');label.textContent=car.model;
     const rate=document.createElement('span');rate.textContent=money(car.rate)+'/day';
-    const action=document.createElement('span');action.className='chat-car-action';action.textContent='Book this car';
-    b.append(img,label,rate,action);b.onclick=()=>inlineBook(car);grid.append(b);
+    const action=document.createElement('span');action.className='chat-car-action';action.textContent=unavailable?'Not available':'Book this car';
+    if(unavailable){b.disabled=true;b.classList.add('reserved-car');const frame=document.createElement('div');frame.className='reserved-photo';const mark=document.createElement('span');mark.className='reserved-label';mark.textContent='NOT AVAILABLE';frame.append(img,mark);b.append(frame,label,rate,action);}else{b.append(img,label,rate,action);b.onclick=()=>inlineBook(car);}grid.append(b);
   }
   $('messages').append(grid);grid.scrollIntoView({block:'nearest'});
 }
 async function chooseChatCar(){
   if(!days()){bubble('Choose a car below, then set your rental dates inside this chat.');chatCarCards(cars);return;}
-  try{const rows=await api('quote',{pickup:$('start').value,dropoff:$('end').value});bubble(rows.length?'Choose an available car below.':'No cars available for the selected dates. Choose another trip window.');chatCarCards(rows.length?rows:cars);}
+  try{const rows=await api('quote',{pickup:$('start').value,dropoff:$('end').value});bubble(rows.length?'Choose an available car below.':'No cars available for the selected dates. Choose another trip window.');chatCarCards(rows,true);}
   catch(error){bubble(error.message);}
 }
 function inlineBook(car){
@@ -139,7 +144,7 @@ async function answer(text){
     if(q==='check availability'){
       const rows=await api('quote',{pickup:data.pickup,dropoff:data.dropoff});
       bubble(rows.length?'Available for the selected dates:\n'+rows.map(c=>c.model+' - '+money(c.total)+' base hire').join('\n'):'No cars are available for the selected dates.');
-      if(rows.length)chatCarCards(rows);prompts(['Compare cars','Book a car']);return;
+      chatCarCards(rows,true);prompts(['Compare cars','Book a car']);return;
     }
     const result=await api('ask',data);
     bubble(result.answer);
@@ -221,13 +226,19 @@ $('trip').onsubmit=async e=>{
     $('fleet').scrollIntoView();
   }catch(error){if(version===searchVersion)$('status').textContent=error.message;}
 };
-for(const id of ['start','end'])$(id).oninput=()=>{searchVersion++;availability=null;priced=false;$('status').textContent='';render();};
+async function refreshFleetAvailability(){
+  const version=++searchVersion;
+  if(!days()){availability=null;render();return;}
+  try{const rows=await api('quote',{pickup:$('start').value,dropoff:$('end').value});if(version===searchVersion){availability=rows;render();}}
+  catch(error){if(version===searchVersion){$('status').textContent=error.message;}}
+}
+for(const id of ['start','end'])$(id).oninput=()=>{availability=null;priced=false;$('status').textContent='';render();refreshFleetAvailability();};
 $('brand').onchange=render;$('filter').onchange=render;document.querySelectorAll('.ask').forEach(b=>b.onclick=()=>chat());
 document.querySelectorAll('.close').forEach(b=>b.onclick=()=>b.closest('dialog').close());
 fetch('fleet.json').then(response=>{
   if(!response.ok)throw Error('Fleet could not load.');
   return response.json();
-}).then(data=>{cars=data.sort((a,b)=>b.rate-a.rate||a.id.localeCompare(b.id));for(const brand of [...new Set(data.map(c=>c.brand))].sort())$('brand').add(new Option(brand,brand));render();}).catch(()=>{$('status').textContent='Fleet unavailable. Refresh to try again.';});
+}).then(data=>{cars=data.sort((a,b)=>b.rate-a.rate||a.id.localeCompare(b.id));for(const brand of [...new Set(data.map(c=>c.brand))].sort())$('brand').add(new Option(brand,brand));render();refreshFleetAvailability();}).catch(()=>{$('status').textContent='Fleet unavailable. Refresh to try again.';});
 
 if (['localhost','127.0.0.1'].includes(location.hostname)) {
   const ownerLink=$('ownerPortal');
