@@ -58,48 +58,33 @@ function detail(c){
 function bubble(text,kind=''){const p=document.createElement('p');p.className='bubble '+kind;p.textContent=text;$('messages').append(p);p.scrollIntoView({block:'nearest'});}
 function prompts(items){$('suggestions').replaceChildren();for(const t of items){const b=document.createElement('button');b.textContent=t;b.onclick=()=>answer(t);$('suggestions').append(b);}}
 function chat(greeting){$('chat').showModal();if(greeting||!$('messages').children.length)bubble(greeting||'Where would you like to start? I can compare cars, explain a rate or help check a trip.');prompts(['Check availability','Compare cars','Car condition','Book a car']);}
+let previousExchange='', replying=false;
 async function answer(text){
-  bubble(text,'user');let q=text.toLowerCase().replace(/[\u2010-\u2015\u2212]/g,'-');
-  const words=q.split(/\W+/);
-  const shortMatches=cars.filter(x=>words.includes(x.model.split(' ')[0].toLowerCase()));
-  const c=cars.find(x=>q.includes(x.id.toLowerCase())) || cars.find(x=>q.includes(x.model.toLowerCase())) ||
-    (words.includes('i10') && cars.find(x=>x.image==='i10')) ||
-    (shortMatches.length===1 && shortMatches[0]);
-  if(c){selected=c;if(pending){q+=' '+pending;pending='';}}
-  const name=selected?.model, list=cars.map(x=>x.model+' · '+x.gear+' · '+money(x.rate)+'/day').join('\n');
-  if(/condition|issue|scratch|damage|tyre|inspection|photo/.test(q)){
-    if(!selected){pending='condition';bubble('Which car should I check?');prompts(cars.map(x=>x.model));return;}
-    bubble(name+' has a model reference photo. Its inspection, damage and maintenance records are pending. Ask the owner for recent exterior, cabin and tyre photos before confirming.');
-  }else if(/available|availability|free for/.test(q)){
-    if(!days()){bubble('Choose future pickup and return dates in the trip picker first.');return;}
-    try{
-      const rows=await api('quote',{pickup:$('start').value,dropoff:$('end').value});
-      const match=c?rows.filter(row=>row.id===c.id):rows;
-      bubble(match.length?'Available for your selected dates:\n'+match.map(row=>row.model+' - '+money(row.total)+' base hire').join('\n'):'No matching car is available for those dates. Try a different car or change the dates.');
-      prompts(match.length?match.map(row=>'Book '+row.model):['Compare cars']);
-    }catch(error){bubble(error.message);}
-    return;
-  }else if(/book/.test(q)){
-    if(!selected){pending='book';bubble('Which car would you like for your trip?');prompts(cars.map(x=>x.model));return;}
+  if(replying)return;
+  bubble(text,'user');
+  const q=text.toLowerCase().replace(/[\u2010-\u2015\u2212]/g,'-');
+  const named=cars.filter(c=>q.includes(c.id.toLowerCase())||q.includes(c.model.toLowerCase()));
+  if(named.length===1)selected=named[0];
+  if(q==='book a car' || cars.some(c=>q==='book '+c.model.toLowerCase())){
+    if(!selected){bubble('Which car would you like to request?');prompts(cars.map(c=>'Book '+c.model));return;}
     $('chat').close();detail(selected);return;
-  }else if(/fuel|petrol|diesel|cng|electric|hybrid/.test(q) && !/deposit|pays?|paid|charge|cost|included|policy|toll/.test(q)){
-    if(!selected){pending='fuel type';bubble('Which car would you like the fuel type for?');prompts(cars.map(x=>x.model));return;}
-    bubble(selected.brand+' '+name+' ('+selected.id+') uses '+selected.fuel.toLowerCase()+' in our demo fleet.');
-  }else if(/deposit|fuel|distance|kilomet|allowance/.test(q))bubble('Demo terms: ₹2,000 refundable deposit, 120 km per billable day and ₹10 for each extra kilometre. Fuel and tolls are paid separately.');
-  else if(/rate|price|cost|budget/.test(q)){
-    if(!selected){pending='price';bubble('Which model would you like a quote for?');prompts(cars.map(x=>x.model));return;}
-    bubble(name+' costs '+money(selected.rate)+'/day.'+(days()?' For the dates in your trip picker, '+days()+' billable day(s) totals '+money(selected.rate*days())+' base hire.':' Choose dates in the trip picker for a total.'));
-  }else if(q==='compare cars'||q==='fleet'||q==='cars')bubble(list);
-  else if(c)bubble('You selected '+name+'. Would you like its trip price, condition or booking details?');
-  else {
-    try {
-      const result=await api('ask',{question:text,vehicle:selected?.id||'',pickup:$('start').value,dropoff:$('end').value});
-      bubble(result.answer);
-    } catch(error){bubble(error.message);}
   }
-  prompts(['Trip price','Deposit & fuel','Car condition','Book a car']);
+  replying=true;$('chatForm').querySelector('button').disabled=true;
+  try{
+    const data={question:text,vehicle:selected?.id||'',pickup:$('start').value,dropoff:$('end').value,context:previousExchange};
+    if(q==='check availability'){
+      const rows=await api('quote',{pickup:data.pickup,dropoff:data.dropoff});
+      bubble(rows.length?'Available for the selected dates:\n'+rows.map(c=>c.model+' - '+money(c.total)+' base hire').join('\n'):'No cars are available for the selected dates.');
+      prompts(rows.length?rows.map(c=>'Book '+c.model):['Compare cars']);return;
+    }
+    const result=await api('ask',data);
+    bubble(result.answer);
+    previousExchange=text.slice(0,250)+' | '+result.answer.slice(0,550);
+    prompts(['Trip price','Deposit & fuel','Car condition','Book a car']);
+  }catch(error){bubble(error.message);}
+  finally{replying=false;$('chatForm').querySelector('button').disabled=false;}
 }
-$('chatForm').onsubmit=e=>{e.preventDefault();const v=$('question').value.trim();if(v)answer(v);$('question').value='';};
+$('chatForm').onsubmit=e=>{e.preventDefault();const v=$('question').value.trim();if(v&&!replying){answer(v);$('question').value='';}};
 async function api(action,data={}){
   let response;
   try{

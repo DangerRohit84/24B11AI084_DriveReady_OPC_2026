@@ -1,5 +1,7 @@
 """Telegram rental desk. Start from the project directory with python bot.py."""
+from collections import OrderedDict
 import os
+import re
 import smtplib
 from email.message import EmailMessage
 from pathlib import Path
@@ -58,6 +60,26 @@ def choices(db, chat, message):
     return {"keyboard": rows + [[label] for label in buttons], "resize_keyboard": True}
 
 
+# Keep conversational context bounded and separate from persisted renter contact data.
+recent_advice = OrderedDict()
+
+
+def renter_advice(db, chat, question, draft):
+    from rental_chat import answer, named_cars
+    previous_car, previous_exchange = recent_advice.get(chat, ("", ""))
+    named = named_cars(question)
+    vehicle = named[0]["id"] if len(named) == 1 else draft["vehicle"] if draft else previous_car
+    args = {"channel":"telegram", "question":question, "vehicle":vehicle, "context":previous_exchange}
+    if draft and draft["pickup"] and draft["dropoff"]:
+        args.update(pickup=draft["pickup"], dropoff=draft["dropoff"])
+    reply = answer(db, args)
+    recent_advice[chat] = (vehicle, question[:250] + " | " + reply[:550])
+    recent_advice.move_to_end(chat)
+    if len(recent_advice) > 256:
+        recent_advice.popitem(last=False)
+    return reply[:3990]
+
+
 def route(db, chat, owner, update_id, message, send, sheet, mail):
     command, _, args = message.strip().partition(" ")
     if command == "/start" and args.startswith("trip_"):
@@ -95,6 +117,11 @@ def route(db, chat, owner, update_id, message, send, sheet, mail):
             db.execute("INSERT OR REPLACE INTO rental_drafts(chat,vehicle) VALUES (?,?)", (chat, car["id"]))
         return f"{car['model']} selected. Tap your pickup date (IST)."
     draft = db.execute("SELECT * FROM rental_drafts WHERE chat=?", (chat,)).fetchone()
+    if command == "/ask":
+        return renter_advice(db, chat, args, draft) if args.strip() else "What would you like to know about your rental?"
+    if draft and not message.startswith("/") and (message.rstrip().endswith("?") or
+            re.match(r"^(what|which|why|how|who|when|where|can I|does|is it|tell me about)\b", message, re.I)):
+        return renter_advice(db, chat, message, draft)
     if draft and not message.startswith("/"):
         with db:
             if not draft["dropoff"]:
@@ -212,9 +239,8 @@ def route(db, chat, owner, update_id, message, send, sheet, mail):
             else:
                 finish("mail_done")
         return detail
-    if command == "/ask" and args.strip():
-        from rental_chat import answer
-        return answer(db, {"question":args})[:4000]
+    if not command.startswith("/") and message.strip():
+        return renter_advice(db, chat, message, draft)
     return HELP
 
 
