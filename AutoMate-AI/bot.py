@@ -151,21 +151,30 @@ def route(db, chat, owner, update_id, message, send, sheet, mail):
         total = db.execute("SELECT total FROM requests WHERE id=?", (number,)).fetchone()[0]
         contact = db.execute("SELECT phone FROM renter_contacts WHERE chat=?", (chat,)).fetchone()
         phone = f" Contact: {contact[0]}." if contact else ""
-        send(owner, f"#{number}: {alias}, {car}, {start} to {end}, INR {total} base.{phone} /approve {number} or /decline {number}")
+        if owner:
+            send(owner, f"#{number}: {alias}, {car}, {start} to {end}, INR {total} base.{phone} /approve {number} or /decline {number}")
         with db:
             db.execute("DELETE FROM rental_drafts WHERE chat=?", (chat,))
             db.execute("DELETE FROM renter_contacts WHERE chat=?", (chat,))
         return f"Request #{number} submitted for owner review."
+    if command == "/pending":
+        if chat != owner:
+            return "Owner access required."
+        rows = db.execute("SELECT * FROM requests WHERE status='pending' ORDER BY id DESC LIMIT 20")
+        return "\n".join(f"#{r['id']} {r['alias']} | {r['vehicle']} | {r['pickup']} to {r['dropoff']}" for r in rows) or "No pending bookings."
     if command in ("/approve", "/decline", "/promo"):
         if chat != owner:
             return "Owner access required."
         if command == "/promo":
             return f"Draft for review: Planning a Vizag trip? Ask about {args or 'weekend rentals'}. Subject to availability."
         number = int(args)
+        with db:
+            db.execute("""INSERT OR IGNORE INTO telegram_requests(booking)
+                SELECT booking FROM web_requests WHERE booking=?""", (number,))
         row = db.execute("""SELECT r.*, t.chat,t.sheet_done,t.mail_done,t.notified
             FROM requests r JOIN telegram_requests t ON r.id=t.booking WHERE r.id=?""", (number,)).fetchone()
         if row is None:
-            return "Unknown Telegram rental request."
+            return "Unknown rental request."
         status = "approved" if command == "/approve" else "declined"
         if row["status"] == "pending":
             decide(db, number, status == "approved")
@@ -177,20 +186,26 @@ def route(db, chat, owner, update_id, message, send, sheet, mail):
         def finish(column):
             with db:
                 db.execute(f"UPDATE telegram_requests SET {column}=1 WHERE booking=?", (number,))
-        if not row["notified"]:
+        if row["chat"] is not None and not row["notified"]:
             send(row["chat"], detail)
             finish("notified")
         if status == "approved" and not row["sheet_done"]:
-            sheet(row)
-            finish("sheet_done")
+            if sheet(row) is False:
+                detail += " Google Sheets sync pending configuration."
+            else:
+                finish("sheet_done")
         if status == "approved" and not row["mail_done"]:
-            mail(detail)
-            finish("mail_done")
+            if mail(detail) is False:
+                detail += " Owner email pending configuration."
+            else:
+                finish("mail_done")
         return detail
     return HELP
 
 
 def write_sheet(row):
+    if not all(os.getenv(key) for key in ("GOOGLE_APPLICATION_CREDENTIALS", "AUTOMATE_SHEET_ID")):
+        return False
     tab = gspread.service_account(filename=os.environ["GOOGLE_APPLICATION_CREDENTIALS"]).open_by_key(
         os.environ["AUTOMATE_SHEET_ID"]).worksheet("Rentals")
     key = f"RENT-{row['id']}"
@@ -200,6 +215,8 @@ def write_sheet(row):
 
 
 def email_invoice(detail):
+    if not all(os.getenv(key) for key in ("GMAIL_ADDRESS", "OWNER_EMAIL", "GMAIL_APP_PASSWORD")):
+        return False
     message = EmailMessage()
     message["From"] = os.environ["GMAIL_ADDRESS"]
     message["To"] = os.environ["OWNER_EMAIL"]

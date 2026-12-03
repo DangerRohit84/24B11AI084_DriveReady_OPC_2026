@@ -1,8 +1,12 @@
 # AutoMate AI self-drive rental assistant
 
 The website in `site/dist` offers model photographs, rental terms, condition
-disclosures, a guided assistant and trip date pickers. Its Telegram handoff
-checks the selected car against the operator's booking calendar. Model photos
+disclosures, a guided assistant and trip date pickers. Run `python web.py` from this folder and open
+`http://127.0.0.1:8765`. Choose dates, check availability, open a car, enter a
+name and select **Request this car**. **My bookings** in the same browser shows
+the owner's decision. Clearing browser cookies removes access to that history.
+The website, Telegram bot and operator console share the same SQLite calendar.
+The browser assistant uses guided replies for fleet and booking questions. Model photos
 are references. Replace them with actual fleet photos and inspection records
 before offering a real vehicle. In Telegram, renters can also pick dates and
 times using buttons and optionally share their own phone number with the owner.
@@ -20,7 +24,7 @@ latest ten requests and their approval status for the current chat.
 
 Run `python bot.py` from this folder to open the private-chat rental desk.
 It uses the same local booking calendar as the operator console. Use /rates,
-/quote and /rent as a customer. The configured owner receives each request and
+/quote and /rent as a customer. The configured owner receives Telegram requests, can list pending requests from both channels with /pending, and
 can use /approve, /decline and /promo. Approval records base hire in Google
 Sheets and emails a demo invoice to the owner. See the [Day 9 setup and
 offline walkthrough](../Day-09/README.md).

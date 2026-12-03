@@ -4,6 +4,7 @@ const cars = [
   {id:'VIZ-02',model:'Grand i10 Nios AMT',image:'i10',gear:'Automatic',body:'Hatchback',rate:2350},
   {id:'VIZ-03',model:'Ertiga',image:'ertiga',gear:'Manual',body:'MPV',rate:3200}
 ];
+let availability=null, searchVersion=0;
 let selected=null, priced=false, pending='';
 const money=n=>'₹'+n.toLocaleString('en-IN');
 const ist=v=>Date.parse(v+':00+05:30');
@@ -17,7 +18,7 @@ function days(){
 }
 function render(){
   $('cars').replaceChildren();
-  for(const c of cars.filter(x=>$('filter').selectedIndex===0||x.gear===$('filter').value)){
+  for(const c of cars.filter(x=>(!availability || availability.some(row=>row.id===x.id)) && ($('filter').selectedIndex===0||x.gear===$('filter').value))){
     const card=document.createElement('article');card.className='card';
     card.innerHTML='<img src="photos/'+c.image+'.jpg" alt="'+c.model+' model reference"><div class="info"><small>'+c.body.toUpperCase()+'</small><h3>'+c.model+'</h3><p>'+c.gear+' · Vizag</p><div class="price"><strong>'+(priced&&days()?money(days()*c.rate)+' / trip':money(c.rate)+' / day')+'</strong><button>View car</button></div></div>';
     card.querySelector('button').onclick=()=>detail(c);$('cars').append(card);
@@ -28,13 +29,31 @@ function detail(c){
   const d=days(), base=d*c.rate;
   const el=$('vehicle');
   el.innerHTML='<img src="photos/'+c.image+'.jpg" alt="'+c.model+' reference photo"><h2>'+c.model+'</h2><p>'+c.gear+' · '+c.body+' · Vizag · '+money(c.rate)+'/day</p><h3>Condition & known issues</h3><p>Inspection pending. Exterior damage, interior wear, tyres, odometer and service history have not been reported for this demo car. Ask the owner for dated photos and an inspection at pickup.</p><h3>Your trip</h3><p>'+(d?$('start').value.replace('T',' ')+' to '+$('end').value.replace('T',' ')+' IST<br>'+d+' billable day(s) · '+money(base)+' base hire · '+(120*d)+' km included.<br>Refundable deposit ₹2,000 · '+money(base+2000)+' at pickup.':'Select a future pickup and a later return.')+'</p><p>Extra distance ₹10/km. Renter pays fuel and tolls.</p>';
-  const book=document.createElement('a');book.className='dark';
   if(d){
-    const compact=id=>$(id).value.replace(/[-:T]/g,'');
-    book.href='https://t.me/AutomateRentalAIbot?start=trip_'+c.id+'_'+compact('start')+'_'+compact('end');
-    book.textContent='Check availability in Telegram';
-  } else {book.href='#trip';book.textContent='Choose dates';book.onclick=()=>$('details').close();}
-  el.append(book);
+    const form=document.createElement('form');
+    form.className='request-form';
+    form.innerHTML='<label>Your name or alias<input name="alias" required maxlength="80" autocomplete="given-name"></label><button class="dark">Request this car</button><p role="status"></p>';
+    const button=form.querySelector('button'), message=form.querySelector('p');
+    const trip={pickup:$('start').value,dropoff:$('end').value};
+    const token=crypto.randomUUID();
+    form.onsubmit=async event=>{
+      event.preventDefault();
+      button.disabled=true;
+      try{
+        await sessionReady();
+        const receipt=await api('book',{...trip,vehicle:c.id,alias:form.elements.alias.value,token});
+        message.textContent='Request #'+receipt.id+' submitted for owner review. Open My bookings to check the decision.';
+        form.elements.alias.disabled=true;
+        button.textContent='Request submitted';
+      }catch(error){message.textContent=error.message;button.disabled=false;}
+    };
+    el.append(form);
+  }else{
+    const dates=document.createElement('a');
+    dates.href='#trip';dates.textContent='Choose dates';
+    dates.onclick=()=>$('details').close();
+    el.append(dates);
+  }
   const ask=document.createElement('button');ask.className='primary';ask.textContent='Ask about this car';
   ask.onclick=()=>{$('details').close();chat('What would you like to know about the '+c.model+'?');};el.append(' ',ask);
   if(!$('details').open)$('details').showModal();
@@ -63,8 +82,48 @@ function answer(text){
   prompts(['Trip price','Deposit & fuel','Car condition','Book a car']);
 }
 $('chatForm').onsubmit=e=>{e.preventDefault();const v=$('question').value.trim();if(v)answer(v);$('question').value='';};
-$('trip').onsubmit=e=>{e.preventDefault();priced=!!days();$('status').textContent=priced?'Base hire for '+days()+' billable day(s). Availability is checked in Telegram.':'Choose a future pickup and a later return.';render();if(priced)$('fleet').scrollIntoView();};
-for(const id of ['start','end'])$(id).onchange=()=>{priced=false;$('status').textContent='';render();};
+async function api(action,data={}){
+  let response;
+  try{
+    response=await fetch('/api/'+action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
+  }catch{throw new Error('The booking desk is offline. Try again shortly.');}
+  if(!response.headers.get('content-type')?.includes('application/json'))throw new Error('The booking service is unavailable at this address.');
+  const result=await response.json();
+  if(!response.ok)throw new Error(result.error || 'Please retry.');
+  return result;
+}
+let sessionPromise;
+function sessionReady(){
+  if(!sessionPromise)sessionPromise=api('bookings').catch(error=>{sessionPromise=null;throw error;});
+  return sessionPromise;
+}
+$('history').onclick=async()=>{
+  $('receipts').showModal();
+  const list=$('bookingList');list.textContent='Checking the calendar...';
+  try{
+    await sessionReady();
+    const rows=await api('bookings');
+    list.textContent=rows.length?'':'No booking requests in this browser yet.';
+    for(const row of rows){
+      const line=document.createElement('p');
+      line.textContent='#'+row.id+' '+row.model+' | '+row.status+' | '+row.pickup+' to '+row.dropoff+' IST | '+money(row.total);
+      list.append(line);
+    }
+  }catch(error){list.textContent=error.message;}
+};
+$('trip').onsubmit=async e=>{
+  e.preventDefault();
+  const version=++searchVersion;
+  $('status').textContent='Checking the calendar...';
+  try{
+    const rows=await api('quote',{pickup:$('start').value,dropoff:$('end').value});
+    if(version!==searchVersion)return;
+    availability=rows;priced=true;render();
+    $('status').textContent=rows.length?rows.length+' available for '+days()+' billable day(s).':'No cars available. Try different dates.';
+    $('fleet').scrollIntoView();
+  }catch(error){if(version===searchVersion)$('status').textContent=error.message;}
+};
+for(const id of ['start','end'])$(id).oninput=()=>{searchVersion++;availability=null;priced=false;$('status').textContent='';render();};
 $('filter').onchange=render;document.querySelectorAll('.ask').forEach(b=>b.onclick=()=>chat());
 document.querySelectorAll('.close').forEach(b=>b.onclick=()=>b.closest('dialog').close());
 render();

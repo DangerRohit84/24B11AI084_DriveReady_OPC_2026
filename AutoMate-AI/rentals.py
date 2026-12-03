@@ -20,6 +20,9 @@ def connect(path):
             id INTEGER PRIMARY KEY, alias TEXT, vehicle TEXT REFERENCES fleet(id),
             pickup TEXT, dropoff TEXT, total INTEGER,
             status TEXT DEFAULT 'pending' CHECK(status IN ('pending','approved','declined')));
+        CREATE TABLE IF NOT EXISTS web_requests (
+            booking INTEGER PRIMARY KEY REFERENCES requests(id), session TEXT NOT NULL,
+            token TEXT NOT NULL, UNIQUE(session, token));
         CREATE INDEX IF NOT EXISTS schedule ON requests(vehicle,status,pickup,dropoff);
     """)
     with db:
@@ -57,7 +60,7 @@ def quotes(db, city, pickup, dropoff, body="", gearbox="", budget=None):
         (days, city, body, body, gearbox, gearbox, budget, days, budget, end, start)).fetchall()
 
 
-def request(db, alias, vehicle, pickup, dropoff, telegram=None):
+def request(db, alias, vehicle, pickup, dropoff, telegram=None, web=None):
     if not alias.strip():
         raise ValueError("Enter a renter alias.")
     start, end, days = window(pickup, dropoff)
@@ -67,6 +70,8 @@ def request(db, alias, vehicle, pickup, dropoff, telegram=None):
             (alias.strip(), start, end, days, vehicle, end, start))
         if row.rowcount != 1:
             raise ValueError("Car unavailable. Search again for alternatives.")
+        if web is not None:
+            db.execute("INSERT INTO web_requests VALUES (?,?,?)", (row.lastrowid, *web))
         if telegram is not None:
             db.execute("INSERT INTO telegram_requests(booking,chat,update_id) VALUES (?,?,?)",
                        (row.lastrowid, *telegram))
