@@ -75,9 +75,10 @@ def main():
     assert "petrol" in without_owner("/ask What fuel does VIZ-12 use?", 55)
     assert "petrol" in without_owner("What fuel does VIZ-12 use?", 56)
     assert "petrol" in without_owner("Is it petrol or diesel?", 57)
-    without_owner("Book VIZ-12", 58)
+    blocked = without_owner("Book VIZ-12", 58)
+    assert "#4 VIZ-12 - pending" in blocked and "decline" in blocked
     assert "petrol" in without_owner("What fuel does it use?", 59)
-    assert db.execute("SELECT pickup FROM rental_drafts WHERE chat=8").fetchone()[0] is None
+    assert db.execute("SELECT pickup FROM rental_drafts WHERE chat=8").fetchone() is None
     assert "handed back" in without_owner("/ask Can I book a second car after approval?", 60)
     db.close()
     print("Verified owner approval, decline, calendar exclusion and delivery routing.")
