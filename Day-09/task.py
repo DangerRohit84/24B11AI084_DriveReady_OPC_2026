@@ -64,6 +64,15 @@ def main():
     assert "Return car #1" in [r[0] for r in choices(db, 2, "My bookings")["keyboard"]]
     assert "returned" in run(2, 41, "Return car #1")
     assert "returned" in run(2, 42, "My bookings")
+    def without_owner(message, update):
+        return route(db, 8, 0, update, message, lambda *_: messages.append("unexpected"), rows.append, emails.append)
+    assert "mobile number" in without_owner("/rent Test | VIZ-12 | " + dates, 50)
+    without_owner("+12025550110", 51)
+    assert "submitted" in without_owner("Submit request", 52)
+    assert "pending" in without_owner("My bookings", 53)
+    assert "Owner access required" in without_owner("/approve 4", 54)
+    assert "unexpected" not in messages
+    assert "petrol" in without_owner("/ask What fuel does VIZ-12 use?", 55)
     db.close()
     print("Verified owner approval, decline, calendar exclusion and delivery routing.")
 
