@@ -156,3 +156,9 @@ for(const id of ['start','end'])$(id).oninput=()=>{searchVersion++;availability=
 $('filter').onchange=render;document.querySelectorAll('.ask').forEach(b=>b.onclick=()=>chat());
 document.querySelectorAll('.close').forEach(b=>b.onclick=()=>b.closest('dialog').close());
 render();
+
+if (['localhost','127.0.0.1'].includes(location.hostname)) {
+  const ownerLink=$('ownerPortal');
+  ownerLink.href='http://127.0.0.1:8766/';
+  ownerLink.hidden=false;
+}

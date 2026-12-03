@@ -4,7 +4,7 @@ import smtplib
 from email.message import EmailMessage
 from pathlib import Path
 
-import gspread
+from sheet_sync import write_sheet
 import requests
 from dotenv import load_dotenv
 
@@ -212,17 +212,6 @@ def route(db, chat, owner, update_id, message, send, sheet, mail):
                 finish("mail_done")
         return detail
     return HELP
-
-
-def write_sheet(row):
-    if not all(os.getenv(key) for key in ("GOOGLE_APPLICATION_CREDENTIALS", "AUTOMATE_SHEET_ID")):
-        return False
-    tab = gspread.service_account(filename=os.environ["GOOGLE_APPLICATION_CREDENTIALS"]).open_by_key(
-        os.environ["AUTOMATE_SHEET_ID"]).worksheet("Rentals")
-    key = f"RENT-{row['id']}"
-    if key not in tab.col_values(1):
-        tab.append_row([key, row["alias"], row["vehicle"], row["pickup"], row["dropoff"], row["total"]],
-                       value_input_option="RAW")
 
 
 def email_invoice(detail):

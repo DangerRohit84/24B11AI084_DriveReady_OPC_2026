@@ -88,3 +88,31 @@ Use the actual request ID shown. To decline, use `decline ID`. Try requesting th
 Install the dependencies in requirements.txt and set GROQ_API_KEY in AutoMate-AI/.env. Run `app.py new --ai` with the project interpreter. Only the enquiry text is sent to Groq. Staff confirm extracted dates, preferences and budget before the local fleet calendar calculates the price. Manual intake runs with Python's standard library.
 
 This first version assumes pickup and return at the same city, a flat daily rate, and zero turnaround time. Live fleet onboarding, payments and customer delivery are outside this demo. The [earlier dealership prototype](DEALERSHIP.md) is available through dealership.py.
+
+## Owner portal and Google Sheets
+
+Run `python AutoMate-AI/admin.py` from the repository root. Open
+`http://127.0.0.1:8766/` and paste the owner key from
+`AutoMate-AI/local/admin-key.txt`. The portal uses the website and bot calendar.
+Filter pending requests, inspect renter contact and dates, and confirm an
+approval or decline. Renters see the decision in My bookings. Approved requests
+export to the Rentals tab. SQLite controls availability and decisions. Pending
+and declined requests stay in the portal. The sheet receives the booking ID,
+alias, car ID, pickup, return and base hire. Mobile numbers stay local.
+
+To connect your own workbook, enable Google Sheets API and Google Drive API in
+your Cloud project. Create a service account, download its JSON key into
+`AutoMate-AI/local/google-sheets.json`, share the workbook with its
+`client_email` as Editor, and name a worksheet `Rentals`. Put these two
+settings in `AutoMate-AI/.env` alongside the Telegram settings.
+
+```dotenv
+GOOGLE_APPLICATION_CREDENTIALS=local/google-sheets.json
+AUTOMATE_SHEET_ID=replace_with_the_ID_between_d_and_edit_in_your_workbook_URL
+```
+
+Save the file and select **Check connection** in the portal. Approvals attempt
+sync immediately. Under **Awaiting Sheets sync**, use **Sync to Sheets** to
+export earlier approvals or retry after an outage. The sync checks the booking
+ID in column A before appending. The first export adds headers to an empty tab.
+[Google's credential setup](https://developers.google.com/workspace/guides/create-credentials)

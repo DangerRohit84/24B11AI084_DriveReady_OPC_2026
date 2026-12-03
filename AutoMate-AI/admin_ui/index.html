@@ -1,0 +1,14 @@
+﻿<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Rental operations | AutoMate AI</title><link rel="stylesheet" href="admin.css"><script defer src="admin.js"></script></head>
+<body><header><b>AutoMate AI</b><span>Owner portal</span><button id="logout" hidden>Sign out</button></header>
+<main><section id="gate"><h1>Owner sign-in</h1><form id="login"><label>Owner key<input id="key" type="password" autocomplete="current-password" required></label><p>Copy the key from AutoMate-AI/local/admin-key.txt on this computer.</p><button>Open portal</button></form></section>
+<section id="desk" hidden><h1>Rental requests</h1><div id="counts"></div>
+<section class="panel"><h2>Google Sheets</h2><p id="connection"></p><button id="check">Check connection</button>
+<details><summary>Connect your workbook</summary><ol>
+<li>Choose your project in Google Cloud. Enable the Google Sheets API and Google Drive API.</li>
+<li>Under IAM &amp; Admin, open Service Accounts and create an account called automate-rentals. Copy its email.</li>
+<li>Open that account, select Keys, then Add key, Create new key and JSON. Save the downloaded file as AutoMate-AI/local/google-sheets.json.</li>
+<li>In Google Sheets, create a workbook with a tab named Rentals. Share the workbook with the service account email as Editor.</li>
+<li>In AutoMate-AI/.env set GOOGLE_APPLICATION_CREDENTIALS=local/google-sheets.json and AUTOMATE_SHEET_ID to the part of the workbook URL between /d/ and /edit. Save and choose Check connection.</li></ol></details></section>
+<div class="toolbar"><label>Show<select id="filter"><option value="pending">Awaiting review</option><option value="approved">Approved</option><option value="declined">Declined</option><option value="unsynced">Awaiting Sheets sync</option><option value="all">All requests</option></select></label><button id="refresh">Refresh</button></div>
+<div id="rows"></div></section><p id="message" role="status" aria-live="polite"></p></main></body></html>
