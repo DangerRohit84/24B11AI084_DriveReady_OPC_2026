@@ -16,7 +16,12 @@ class AdminTests(unittest.TestCase):
         with TemporaryDirectory() as tmp, closing(connect(":memory:")) as db:
             start = datetime.now(IST) + timedelta(days=2)
             dates = [day.strftime("%Y-%m-%d %H:%M") for day in (start, start + timedelta(days=1))]
-            one, two = [request(db, name, "VIZ-01", *dates) for name in ("First", "Second")]
+            one = request(db, "First", "VIZ-01", *dates)
+            with self.assertRaisesRegex(ValueError, "unavailable"):
+                request(db, "Second", "VIZ-01", *dates)
+            # Simulate legacy conflicting records created before the hold rule.
+            with db:
+                two = db.execute("INSERT INTO requests(alias,vehicle,pickup,dropoff,total) VALUES (?,?,?,?,?)", ("Second","VIZ-01",*dates,2100)).lastrowid
             tab = Mock()
             with patch("sheet_sync.ROOT", Path(tmp)), patch("sheet_sync.settings", return_value=("book","key")), patch("admin.settings", return_value=("book","key")), patch("sheet_sync.worksheet", return_value=tab):
                 tab.col_values.side_effect = TimeoutError()

@@ -20,9 +20,15 @@ function render(){
     card.querySelector('button').onclick=()=>detail(c);$('cars').append(card);
   }
 }
-function detail(c){
+async function detail(c){
   selected=c;
   const d=days(), base=d*c.rate;
+  if(d){
+    try{
+      const rows=await api('quote',{pickup:$('start').value,dropoff:$('end').value});
+      if(!rows.some(row=>row.id===c.id)){availability=rows;render();$('status').textContent='This car is reserved for the selected dates. Choose another car.';return;}
+    }catch(error){$('status').textContent=error.message;return;}
+  }
   const el=$('vehicle');
   el.innerHTML='<img src="photos/'+c.image+'.jpg" alt="'+c.model+' reference photo"><div class="vehicle-heading"><small>'+c.brand+'</small><h2>'+c.model+'</h2><p>'+c.gear+' · '+c.body+' · '+c.fuel+' · Vizag · '+money(c.rate)+'/day</p></div><h3>Condition & known issues</h3><p>Inspection pending. Exterior damage, interior wear, tyres, odometer and service history have not been reported for this demo car. Ask the owner for dated photos and an inspection at pickup.</p><h3>Your trip</h3><p>'+(d?$('start').value.replace('T',' ')+' to '+$('end').value.replace('T',' ')+' IST<br>'+d+' billable day(s) · '+money(base)+' base hire · '+(120*d)+' km included.<br>Refundable deposit ₹2,000 · '+money(base+2000)+' at pickup.':'Select a future pickup and a later return.')+'</p><p>Extra distance ₹10/km. Renter pays fuel and tolls.</p>';
   if(d){
@@ -42,6 +48,7 @@ function detail(c){
         form.elements.alias.disabled=true;
         form.elements.phone.disabled=true;
         button.textContent='Request submitted';
+        availability=await api('quote',trip).catch(()=>null);render();
       }catch(error){message.textContent=error.message;button.disabled=false;}
     };
     el.append(form);
@@ -136,7 +143,7 @@ $('history').onclick=async()=>{
         button.onclick=async()=>{
           if(!confirm(cancel?'Cancel your pending request for '+row.model+'?':'Return '+row.model+' and release this reservation now?'))return;
           button.disabled=true;
-          try{await api(cancel?'cancel':'return',{id:String(row.id)});await $('history').onclick();}
+          try{await api(cancel?'cancel':'return',{id:String(row.id)});if(days()){availability=await api('quote',{pickup:$('start').value,dropoff:$('end').value}).catch(()=>null);render();}await $('history').onclick();}
           catch(error){button.disabled=false;button.after(document.createTextNode(error.message));}
         };
         card.querySelector('article').append(button);

@@ -81,7 +81,7 @@ Enter Vizag, a future Friday at 18:00 and the following Sunday at 18:00 (format 
 .\.venv\Scripts\python.exe AutoMate-AI\app.py approve 1
 ```
 
-Use the actual request ID shown. To decline, use `decline ID`. Try requesting the same trip again after approval. The booked car drops out of the shortlist. Pending requests can compete for a car. Approval locks the database, rechecks the interval and records the decision atomically. A trip can begin exactly when the previous trip ends.
+Use the actual request ID shown. To decline, use `decline ID`. Try requesting the same trip again after approval. The booked car drops out of the shortlist. Pending requests immediately reserve the car for overlapping dates until cancelled or declined. Approval locks the database, rechecks the interval and records the decision atomically. A trip can begin exactly when the previous trip ends.
 
 ## Natural-language enquiry
 

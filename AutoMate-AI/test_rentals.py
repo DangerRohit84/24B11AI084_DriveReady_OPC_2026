@@ -48,20 +48,25 @@ class RentalTests(unittest.TestCase):
         self.assertTrue(any(r["id"]=="VIZ-01" for r in quotes(self.db, "Vizag", start, end)))
         self.assertGreater(request(self.db, *args, telegram=(9, 10), phone=phone), booking)
 
-    def test_simultaneous_owner_decisions(self):
-        start, end, _ = self.times
-        ids = [request(self.db, alias, "VIZ-01", start, end) for alias in ("One", "Two")]
+    def test_simultaneous_requests(self):
+        start, end, after = self.times
         gate = Barrier(2)
-        def approve(number):
+        def book(alias):
             db = connect(self.path)
             try:
                 gate.wait(timeout=5)
-                return decide(db, number, True)
+                return request(db, alias, "VIZ-01", start, end)
             except ValueError:
                 return "conflict"
             finally:
                 db.close()
         with ThreadPoolExecutor(2) as pool:
-            self.assertCountEqual(pool.map(approve, ids), ["approved", "conflict"])
-        pending = self.db.execute("SELECT id FROM requests WHERE status='pending'").fetchone()[0]
-        self.assertEqual(decide(self.db, pending, False), "declined")
+            results=list(pool.map(book, ["One","Two"]))
+        self.assertEqual(results.count("conflict"),1)
+        number=next(x for x in results if isinstance(x,int))
+        self.assertNotIn("VIZ-01",[r["id"] for r in quotes(self.db,"Vizag",start,end)])
+        self.assertIn("VIZ-01",[r["id"] for r in quotes(self.db,"Vizag",end,after)])
+        decide(self.db,number,False)
+        self.assertIn("VIZ-01",[r["id"] for r in quotes(self.db,"Vizag",start,end)])
+        new=request(self.db,"Three","VIZ-01",start,end)
+        self.assertEqual(decide(self.db,new,True),"approved")

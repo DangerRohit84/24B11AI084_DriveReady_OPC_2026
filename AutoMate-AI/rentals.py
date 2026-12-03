@@ -79,8 +79,8 @@ def window(pickup, dropoff):
     return start.strftime("%Y-%m-%d %H:%M"), end.strftime("%Y-%m-%d %H:%M"), (minutes + 1439) // 1440
 
 
-OVERLAP = """SELECT 1 FROM booking_history r WHERE r.vehicle=f.id AND r.status='approved'
-             AND r.pickup < ? AND (r.dropoff > ? OR r.dropoff <= strftime('%Y-%m-%d %H:%M','now','+330 minutes'))"""
+OVERLAP = """SELECT 1 FROM booking_history r WHERE r.vehicle=f.id AND r.status IN ('pending','approved')
+             AND r.pickup < ? AND (r.dropoff > ? OR (r.status='approved' AND r.dropoff <= strftime('%Y-%m-%d %H:%M','now','+330 minutes')))"""
 
 
 def quotes(db, city, pickup, dropoff, body="", gearbox="", budget=None):
@@ -150,8 +150,8 @@ def decide(db, number, approve):
                 WHERE a.id=? AND b.id<>a.id AND b.status='approved'""", (number,)).fetchone()
             if other:
                 raise ValueError("This renter already has an approved car to return.")
-            conflict = db.execute(f"SELECT 1 FROM fleet f WHERE f.id=? AND EXISTS ({OVERLAP})",
-                                  (row["vehicle"], row["dropoff"], row["pickup"])).fetchone()
+            conflict = db.execute(f"SELECT 1 FROM fleet f WHERE f.id=? AND EXISTS ({OVERLAP} AND r.id<>? AND (r.status='approved' OR r.id<?))",
+                                  (row["vehicle"], row["dropoff"], row["pickup"], number, number)).fetchone()
             if conflict:
                 raise ValueError("Booking conflict. Request is still pending. Search for another car.")
         status = "approved" if approve else "declined"
