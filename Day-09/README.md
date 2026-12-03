@@ -9,7 +9,7 @@ It simulates two renters and an owner. External deliveries are captured locally.
 ## Live setup
 
 The local website submits requests directly to the shared calendar. Telegram
-offers day and hour buttons, a next-week option, and an optional contact-sharing
+offers day and hour buttons, a next-week option, and a contact-sharing
 button. The bot verifies the Telegram contact belongs to the sender.
 
 For Google Sheets, enable Google Sheets API and Google Drive API in the same
