@@ -67,22 +67,55 @@ async function detail(c){
   ask.onclick=()=>{$('details').close();chat('What would you like to know about the '+c.model+'?');};el.append(' ',ask);
   if(!$('details').open)$('details').showModal();
 }
-function bubble(text,kind=''){const p=document.createElement('p');p.className='bubble '+kind;p.textContent=text;$('messages').append(p);p.scrollIntoView({block:'nearest'});}
+// Render a small safe Markdown subset using text nodes, never model-generated HTML.
+function richInline(el,text){
+  for(const part of text.split(/(\*\*[^*\n]+\*\*|`[^`\n]+`|\*[^*\n]+\*)/g)){
+    if(!part)continue;
+    const bold=part.startsWith('**')&&part.endsWith('**'),code=part.startsWith('`')&&part.endsWith('`'),italic=!bold&&part.startsWith('*')&&part.endsWith('*');
+    if(bold||code||italic){const node=document.createElement(bold?'strong':code?'code':'em');node.textContent=part.slice(bold?2:1,bold?-2:-1);el.append(node);}else el.append(document.createTextNode(part));
+  }
+}
+function bubble(text,kind=''){
+  const el=document.createElement('div');el.className='bubble '+kind;
+  if(kind==='user')el.textContent=text;
+  else{
+    const lines=String(text).split(/\r?\n/);let list=null;
+    for(let i=0;i<lines.length;i++){
+      const line=lines[i].trim();if(!line){list=null;continue;}
+      if(line.includes('|')&&i+1<lines.length&&/^\s*\|?\s*:?-{3,}/.test(lines[i+1])){
+        const wrap=document.createElement('div');wrap.className='chat-table-wrap';const table=document.createElement('table');const cells=l=>l.trim().replace(/^\||\|$/g,'').split('|').map(x=>x.trim());
+        const header=cells(line);const thead=table.createTHead(),hr=thead.insertRow();for(const h of header){const th=document.createElement('th');richInline(th,h);hr.append(th);}
+        const tbody=table.createTBody();i+=2;while(i<lines.length&&lines[i].includes('|')&&lines[i].trim()){const row=tbody.insertRow();for(const c of cells(lines[i]))richInline(row.insertCell(),c);i++;}i--;wrap.append(table);el.append(wrap);list=null;continue;
+      }
+      const bullet=line.match(/^(?:[-*+] |\d+\. )(.*)$/);if(bullet){const tag=/^\d/.test(line)?'ol':'ul';if(!list||list.tagName.toLowerCase()!==tag){list=document.createElement(tag);el.append(list);}const li=document.createElement('li');richInline(li,bullet[1]);list.append(li);continue;}
+      list=null;const h=line.match(/^#{1,6}\s+(.*)$/);const node=document.createElement(h?'h4':'p');richInline(node,h?h[1]:line);el.append(node);
+    }
+  }
+  $('messages').append(el);el.scrollIntoView({block:'nearest'});
+}
 function prompts(items){$('suggestions').replaceChildren();for(const t of items){const b=document.createElement('button');b.textContent=t;b.onclick=()=>answer(t);$('suggestions').append(b);}}
 function chat(greeting){$('chat').showModal();if(greeting||!$('messages').children.length)bubble(greeting||'Where would you like to start? I can compare cars, explain a rate or help check a trip.');prompts(['Check availability','Compare cars','Car condition','Book a car']);}
 let inlineBooking=null;
-function chatCarCards(rows,checked=false){
+function chatCarCards(rows,checked=false,scope=null){
   const grid=document.createElement('div');grid.className='chat-car-grid';
-  for(const car of (checked?cars:rows.map(row=>cars.find(c=>c.id===row.id)).filter(Boolean))){
+  const candidates=scope|| (checked?cars:rows.map(row=>cars.find(c=>c.id===row.id)).filter(Boolean));
+  const more=document.createElement('button');more.type='button';more.className='chat-more';
+  let shown=0;
+  function showBatch(){
+  for(const car of candidates.slice(shown,shown+6)){
     const unavailable=checked&&!rows.some(row=>row.id===car.id);
     const b=document.createElement('button');b.type='button';b.className='chat-car';
     const img=document.createElement('img');img.src='photos/'+car.image+'.jpg';img.alt=car.model+' reference photo';
     const label=document.createElement('strong');label.textContent=car.model;
-    const rate=document.createElement('span');rate.textContent=money(car.rate)+'/day';
+    const rate=document.createElement('span');const quote=rows.find(r=>r.id===car.id);rate.textContent=checked&&quote?money(quote.total)+' base hire':money(car.rate)+'/day';
+    const specs=document.createElement('span');specs.className='chat-car-specs';specs.textContent=car.fuel+' / '+car.gear;
+    const pickup=document.createElement('span');pickup.className='chat-car-total';pickup.textContent=checked&&quote?money(quote.total+2000)+' at pickup':'';
     const action=document.createElement('span');action.className='chat-car-action';action.textContent=unavailable?'Not available':'Book this car';
-    if(unavailable){b.disabled=true;b.classList.add('reserved-car');const frame=document.createElement('div');frame.className='reserved-photo';const mark=document.createElement('span');mark.className='reserved-label';mark.textContent='NOT AVAILABLE';frame.append(img,mark);b.append(frame,label,rate,action);}else{b.append(img,label,rate,action);b.onclick=()=>inlineBook(car);}grid.append(b);
+    if(unavailable){b.disabled=true;b.classList.add('reserved-car');const frame=document.createElement('div');frame.className='reserved-photo';const mark=document.createElement('span');mark.className='reserved-label';mark.textContent='NOT AVAILABLE';frame.append(img,mark);b.append(frame,label,specs,rate,pickup,action);}else{b.append(img,label,specs,rate,pickup,action);b.onclick=()=>inlineBook(car);}grid.append(b);
   }
-  $('messages').append(grid);grid.scrollIntoView({block:'nearest'});
+  shown=Math.min(shown+6,candidates.length);more.hidden=shown>=candidates.length;more.textContent='Show more cars ('+(candidates.length-shown)+')';
+  }
+  more.onclick=showBatch;showBatch();$('messages').append(grid,more);grid.scrollIntoView({block:'nearest'});
 }
 async function chooseChatCar(){
   if(!days()){bubble('Choose a car below, then set your rental dates inside this chat.');chatCarCards(cars);return;}
@@ -143,8 +176,22 @@ async function answer(text){
     const data={question:text,vehicle:selected?.id||'',pickup:$('start').value,dropoff:$('end').value,context:previousExchange};
     if(q==='check availability'){
       const rows=await api('quote',{pickup:data.pickup,dropoff:data.dropoff});
-      bubble(rows.length?'Available for the selected dates:\n'+rows.map(c=>c.model+' - '+money(c.total)+' base hire').join('\n'):'No cars are available for the selected dates.');
+      bubble(rows.length?rows.length+' of '+cars.length+' cars available for your selected dates. Prices include base hire; the pickup amount includes the refundable deposit.':'No cars are available for the selected dates. Change your trip dates.');
       chatCarCards(rows,true);prompts(['Compare cars','Book a car']);return;
+    }
+    const comparison=/\b(compare|comparison|versus|vs\.?|list all|show all|all cars|fleet prices)\b/.test(q)&&!/\b(cancel|refund|insurance|condition|damage|mileage|safety)\b/.test(q);
+    if(comparison){
+      let scope=named.length>1?named:cars;
+      const body=['suv','hatchback','sedan','mpv'].find(v=>new RegExp('\\b'+v+'s?\\b').test(q));
+      if(body&&named.length<2)scope=scope.filter(c=>c.body.toLowerCase()===body);
+      for(const spec of ['diesel','petrol','automatic','manual'])if(new RegExp('\\b'+spec+'\\b').test(q)&&named.length<2)scope=scope.filter(c=>[c.gear.toLowerCase(),c.fuel.toLowerCase()].includes(spec));
+      if(!scope.length){bubble('No cars match those filters. Try a different type or transmission.');return;}
+      if(days()){
+        const rows=await api('quote',{pickup:data.pickup,dropoff:data.dropoff});const count=scope.filter(c=>rows.some(r=>r.id===c.id)).length;
+        bubble('**'+count+' of '+scope.length+' cars available** for the selected '+days()+'-day trip.\n'+data.pickup.replace('T',' ')+' to '+data.dropoff.replace('T',' ')+' IST.\nRefundable deposit: '+money(2000)+'. '+120*days()+' km included; extra distance '+money(10)+'/km. Fuel and tolls separate.');
+        chatCarCards(rows,true,scope);
+      }else{bubble('**Compare '+scope.length+' cars** by daily rate. Select future dates to check availability and trip pricing.');chatCarCards(scope,false,scope);}
+      previousExchange=text.slice(0,250)+' | Compared '+scope.length+' cars using the fleet calendar.';prompts(['Check availability','Book a car','Deposit & fuel']);return;
     }
     const result=await api('ask',data);
     bubble(result.answer);

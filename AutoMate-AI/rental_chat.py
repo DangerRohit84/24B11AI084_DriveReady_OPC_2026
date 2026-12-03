@@ -41,6 +41,8 @@ def answer(db, args):
     if car and totals is not None:
         _, _, days = window(args["pickup"], args["dropoff"])
         base, included = car["rate"] * days, 120 * days
+        if car["id"] not in totals:
+            breakdown.append("This car is unavailable for the selected dates. The price below is hypothetical, not a bookable quote.")
         breakdown.append(f"For the selected {days}-day trip: INR {base} base hire, INR 2000 refundable deposit, INR {base+2000} at pickup. {included} km included.")
         distance = re.search(r"\b(\d{1,6})\s*(?:km|kilomet(?:er|re)s?)\b", question, re.I)
         if distance:
@@ -72,7 +74,7 @@ def answer(db, args):
     if not key:
         return offline()
     context = [{"model": c["brand"]+" "+c["model"], "id":c["id"], "gear":c["gear"], "fuel":c["fuel"], "body":c["body"],
-                "daily_INR":c["rate"], "trip_INR":totals.get(c["id"]) if totals is not None else None} for c in CATALOG]
+                "daily_INR":c["rate"], "available":c["id"] in totals if totals is not None else None, "trip_INR":totals.get(c["id"]) if totals is not None else None} for c in CATALOG]
     try:
         response = requests.post("https://api.groq.com/openai/v1/chat/completions",
             headers={"Authorization":"Bearer "+key}, timeout=18,
