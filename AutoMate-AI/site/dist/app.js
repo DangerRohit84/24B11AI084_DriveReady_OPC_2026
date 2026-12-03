@@ -17,7 +17,7 @@ function render(){
   for(const c of cars.filter(x=>(!$('brand').value || x.brand===$('brand').value) && (!availability || availability.some(row=>row.id===x.id)) && ($('filter').selectedIndex===0||x.gear===$('filter').value))){
     const card=document.createElement('article');card.className='card';
     card.innerHTML='<img src="photos/'+c.image+'.jpg" alt="'+c.model+' model reference"><div class="info"><small>'+c.brand+' / '+c.body.toUpperCase()+'</small><h3>'+c.model+'</h3><p>'+c.gear+' · Vizag</p><div class="price"><strong>'+(priced&&days()?money(days()*c.rate)+' / trip':money(c.rate)+' / day')+'</strong><button>View car</button></div></div>';
-    card.querySelector('button').onclick=()=>detail(c);$('cars').append(card);
+    card.querySelector('button').onclick=()=>detail(c);const photo=card.querySelector('img');photo.tabIndex=0;photo.setAttribute('role','button');photo.setAttribute('aria-label','View '+c.model+' and book');photo.onclick=()=>detail(c);photo.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();detail(c);}};$('cars').append(card);
   }
 }
 async function detail(c){
@@ -65,6 +65,63 @@ async function detail(c){
 function bubble(text,kind=''){const p=document.createElement('p');p.className='bubble '+kind;p.textContent=text;$('messages').append(p);p.scrollIntoView({block:'nearest'});}
 function prompts(items){$('suggestions').replaceChildren();for(const t of items){const b=document.createElement('button');b.textContent=t;b.onclick=()=>answer(t);$('suggestions').append(b);}}
 function chat(greeting){$('chat').showModal();if(greeting||!$('messages').children.length)bubble(greeting||'Where would you like to start? I can compare cars, explain a rate or help check a trip.');prompts(['Check availability','Compare cars','Car condition','Book a car']);}
+let inlineBooking=null;
+function chatCarCards(rows){
+  const grid=document.createElement('div');grid.className='chat-car-grid';
+  for(const row of rows){
+    const car=cars.find(c=>c.id===row.id);if(!car)continue;
+    const b=document.createElement('button');b.type='button';b.className='chat-car';
+    const img=document.createElement('img');img.src='photos/'+car.image+'.jpg';img.alt=car.model+' reference photo';
+    const label=document.createElement('strong');label.textContent=car.model;
+    const rate=document.createElement('span');rate.textContent=money(car.rate)+'/day';
+    const action=document.createElement('span');action.className='chat-car-action';action.textContent='Book this car';
+    b.append(img,label,rate,action);b.onclick=()=>inlineBook(car);grid.append(b);
+  }
+  $('messages').append(grid);grid.scrollIntoView({block:'nearest'});
+}
+async function chooseChatCar(){
+  if(!days()){bubble('Choose a car below, then set your rental dates inside this chat.');chatCarCards(cars);return;}
+  try{const rows=await api('quote',{pickup:$('start').value,dropoff:$('end').value});bubble(rows.length?'Choose an available car below.':'No cars available for the selected dates. Choose another trip window.');chatCarCards(rows.length?rows:cars);}
+  catch(error){bubble(error.message);}
+}
+function inlineBook(car){
+  selected=car;
+  if(inlineBooking?.dataset.busy==='true')return;
+  if(inlineBooking)inlineBooking.remove();
+  const panel=document.createElement('section');panel.className='chat-booking';inlineBooking=panel;
+  const head=document.createElement('div');head.className='chat-booking-head';
+  const photo=document.createElement('img');photo.src='photos/'+car.image+'.jpg';photo.alt=car.model+' reference photo';
+  const heading=document.createElement('div');const title=document.createElement('h3');title.textContent=car.brand+' '+car.model;const sub=document.createElement('p');sub.textContent=car.id+' / '+money(car.rate)+'/day / '+car.gear;heading.append(title,sub);head.append(photo,heading);panel.append(head);
+  const form=document.createElement('form');form.className='request-form chat-request-form';
+  form.innerHTML='<div class="chat-dates"><label>Pickup (IST)<input name="pickup" type="datetime-local" required></label><label>Return (IST)<input name="dropoff" type="datetime-local" required></label></div><p class="chat-quote" aria-live="polite"></p><label>Your name or alias<input name="alias" autocomplete="given-name" maxlength="80" required></label><label>Mobile number<input name="phone" type="tel" autocomplete="tel" maxlength="32" placeholder="+91" required></label><small>Your number is shared with the rental owner for pickup arrangements.</small><button class="dark" type="submit">Request this car</button><button class="chat-back" type="button">Choose another car</button><p class="chat-result" role="status"></p>';
+  const f=form.elements, button=form.querySelector('[type=submit]'), note=form.querySelector('.chat-result'), quote=form.querySelector('.chat-quote');
+  f.pickup.value=$('start').value;f.dropoff.value=$('end').value;
+  let token=crypto.randomUUID(),version=0;
+  async function refresh(){
+    const v=++version;button.disabled=true;quote.textContent='Checking availability...';
+    const start=ist(f.pickup.value),end=ist(f.dropoff.value),d=Math.ceil((end-start)/86400000);
+    if(!(start>Date.now()&&end>start)){quote.textContent='Choose a future pickup and a later return.';return;}
+    try{const rows=await api('quote',{pickup:f.pickup.value,dropoff:f.dropoff.value});if(v!==version||!panel.isConnected)return;
+      const match=rows.find(r=>r.id===car.id);if(!match){quote.textContent='Reserved for these dates. Change dates or choose another car.';return;}
+      quote.textContent=money(match.total)+' base hire | '+(120*d)+' km included | '+money(2000)+' refundable deposit | '+money(match.total+2000)+' at pickup. Fuel and tolls separate.';button.disabled=false;
+    }catch(error){if(v===version)quote.textContent=error.message;}
+  }
+  f.pickup.onchange=f.dropoff.onchange=()=>{token=crypto.randomUUID();refresh();};
+  form.querySelector('.chat-back').onclick=()=>{if(panel.dataset.busy==='true')return;panel.remove();inlineBooking=null;chooseChatCar();};
+  form.onsubmit=async e=>{
+    e.preventDefault();if(button.disabled||panel.dataset.busy==='true')return;
+    const trip={pickup:f.pickup.value,dropoff:f.dropoff.value};panel.dataset.busy='true';button.disabled=true;note.textContent='Submitting for owner review...';
+    for(const input of form.querySelectorAll('input'))input.disabled=true;
+    try{await sessionReady();const receipt=await api('book',{...trip,vehicle:car.id,alias:f.alias.value,phone:f.phone.value,token});
+      panel.dataset.busy='false';inlineBooking=null;
+      panel.replaceChildren(head);const result=document.createElement('p');result.className='chat-success';result.textContent='Request #'+receipt.id+' submitted. Awaiting owner approval.';panel.append(result);
+      const history=document.createElement('button');history.className='dark';history.type='button';history.textContent='View my bookings';history.onclick=async()=>{$('chat').close();await $('history').onclick();};panel.append(history);
+      bubble('Your request has been submitted for owner review. I can still help with rental questions.');prompts(['Trip price','Deposit & fuel','Car condition']);
+      if(trip.pickup===$('start').value&&trip.dropoff===$('end').value){availability=await api('quote',trip).catch(()=>null);render();}
+    }catch(error){panel.dataset.busy='false';note.textContent=error.message;for(const input of form.querySelectorAll('input'))input.disabled=false;await refresh();}
+  };
+  panel.append(form);$('messages').append(panel);prompts(['Check availability','Compare cars','Car condition']);panel.scrollIntoView({block:'nearest'});refresh();
+}
 let previousExchange='', replying=false;
 async function answer(text){
   if(replying)return;
@@ -72,9 +129,9 @@ async function answer(text){
   const q=text.toLowerCase().replace(/[\u2010-\u2015\u2212]/g,'-');
   const named=cars.filter(c=>q.includes(c.id.toLowerCase())||q.includes(c.model.toLowerCase()));
   if(named.length===1)selected=named[0];
-  if(q==='book a car' || cars.some(c=>q==='book '+c.model.toLowerCase())){
-    if(!selected){bubble('Which car would you like to request?');prompts(cars.map(c=>'Book '+c.model));return;}
-    $('chat').close();detail(selected);return;
+  if(/^(?:please\s+)?(?:i (?:want|would like) to\s+)?(?:book|reserve|rent)(?:\s|$)/.test(q) && !q.includes('?')){
+    if(named.length>1||!selected){await chooseChatCar();return;}
+    inlineBook(selected);return;
   }
   replying=true;$('chatForm').querySelector('button').disabled=true;
   try{
@@ -82,7 +139,7 @@ async function answer(text){
     if(q==='check availability'){
       const rows=await api('quote',{pickup:data.pickup,dropoff:data.dropoff});
       bubble(rows.length?'Available for the selected dates:\n'+rows.map(c=>c.model+' - '+money(c.total)+' base hire').join('\n'):'No cars are available for the selected dates.');
-      prompts(rows.length?rows.map(c=>'Book '+c.model):['Compare cars']);return;
+      if(rows.length)chatCarCards(rows);prompts(['Compare cars','Book a car']);return;
     }
     const result=await api('ask',data);
     bubble(result.answer);
