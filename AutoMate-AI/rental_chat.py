@@ -13,6 +13,13 @@ def answer(db, args):
     question = args.get("question", "").strip()
     if not 1 <= len(question) <= 1200:
         raise ValueError("Ask a rental question of up to 1200 characters.")
+    lookup = question.casefold().replace("\u2011", "-").replace("\u2013", "-")
+    car = next((c for c in CATALOG if c["id"].casefold() in lookup or c["model"].casefold() in lookup), None)
+    if car is None:
+        car = next((c for c in CATALOG if c["id"] == args.get("vehicle")), None)
+    if car and any(word in lookup for word in ("fuel", "petrol", "diesel", "cng", "electric", "hybrid")) and not any(
+            word in lookup for word in ("cost", "pay", "included", "mileage", "efficiency", "consumption", "tank", "capacity", "deposit", "charge", "compare")):
+        return f"{car['brand']} {car['model']} ({car['id']}) uses {car['fuel'].lower()} in our demo fleet."
     try:
         totals = {r["id"]: r["total"] for r in quotes(db, "Vizag", args["pickup"], args["dropoff"])}
     except (ValueError, KeyError):
@@ -25,7 +32,7 @@ def answer(db, args):
         if matches:
             return "\n".join(f"{c['brand']} {c['model']} - INR {c['rate']}/day" for c in matches[:8])
         return "I can check the calendar and compare cars. Choose a model, brand or transmission to narrow your search."
-    context = [{"model": c["brand"]+" "+c["model"], "id":c["id"], "gear":c["gear"], "body":c["body"],
+    context = [{"model": c["brand"]+" "+c["model"], "id":c["id"], "gear":c["gear"], "fuel":c["fuel"], "body":c["body"],
                 "daily_INR":c["rate"], "trip_INR":totals.get(c["id"]) if totals is not None else None} for c in CATALOG]
     try:
         response = requests.post("https://api.groq.com/openai/v1/chat/completions",

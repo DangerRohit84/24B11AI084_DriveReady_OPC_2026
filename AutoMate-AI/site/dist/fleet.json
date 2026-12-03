@@ -6,7 +6,8 @@
     "body": "Hatchback",
     "gear": "Automatic",
     "rate": 2100,
-    "image": "swift"
+    "image": "swift",
+    "fuel": "Petrol"
   },
   {
     "id": "VIZ-02",
@@ -15,7 +16,8 @@
     "body": "Hatchback",
     "gear": "Automatic",
     "rate": 2350,
-    "image": "i10"
+    "image": "i10",
+    "fuel": "Petrol"
   },
   {
     "id": "VIZ-03",
@@ -24,7 +26,8 @@
     "body": "MPV",
     "gear": "Manual",
     "rate": 3200,
-    "image": "ertiga"
+    "image": "ertiga",
+    "fuel": "Petrol"
   },
   {
     "id": "VIZ-04",
@@ -33,7 +36,8 @@
     "body": "SUV",
     "gear": "Automatic",
     "rate": 3900,
-    "image": "viz-04"
+    "image": "viz-04",
+    "fuel": "Petrol"
   },
   {
     "id": "VIZ-05",
@@ -42,7 +46,8 @@
     "body": "SUV",
     "gear": "Manual",
     "rate": 2900,
-    "image": "viz-05"
+    "image": "viz-05",
+    "fuel": "Petrol"
   },
   {
     "id": "VIZ-06",
@@ -51,7 +56,8 @@
     "body": "Hatchback",
     "gear": "Manual",
     "rate": 2450,
-    "image": "viz-06"
+    "image": "viz-06",
+    "fuel": "Petrol"
   },
   {
     "id": "VIZ-07",
@@ -60,7 +66,8 @@
     "body": "Sedan",
     "gear": "Automatic",
     "rate": 3600,
-    "image": "viz-07"
+    "image": "viz-07",
+    "fuel": "Petrol"
   },
   {
     "id": "VIZ-08",
@@ -69,7 +76,8 @@
     "body": "SUV",
     "gear": "Automatic",
     "rate": 4750,
-    "image": "viz-08"
+    "image": "viz-08",
+    "fuel": "Diesel"
   },
   {
     "id": "VIZ-09",
@@ -78,7 +86,8 @@
     "body": "Hatchback",
     "gear": "Automatic",
     "rate": 2550,
-    "image": "viz-09"
+    "image": "viz-09",
+    "fuel": "Petrol"
   },
   {
     "id": "VIZ-10",
@@ -87,7 +96,8 @@
     "body": "SUV",
     "gear": "Automatic",
     "rate": 3100,
-    "image": "viz-10"
+    "image": "viz-10",
+    "fuel": "Petrol"
   },
   {
     "id": "VIZ-11",
@@ -96,7 +106,8 @@
     "body": "SUV",
     "gear": "Manual",
     "rate": 2800,
-    "image": "viz-11"
+    "image": "viz-11",
+    "fuel": "Petrol"
   },
   {
     "id": "VIZ-12",
@@ -105,7 +116,8 @@
     "body": "Sedan",
     "gear": "Manual",
     "rate": 2250,
-    "image": "viz-12"
+    "image": "viz-12",
+    "fuel": "Petrol"
   },
   {
     "id": "VIZ-13",
@@ -114,7 +126,8 @@
     "body": "SUV",
     "gear": "Automatic",
     "rate": 3650,
-    "image": "viz-13"
+    "image": "viz-13",
+    "fuel": "Petrol"
   },
   {
     "id": "VIZ-14",
@@ -123,7 +136,8 @@
     "body": "SUV",
     "gear": "Automatic",
     "rate": 3250,
-    "image": "viz-14"
+    "image": "viz-14",
+    "fuel": "Petrol"
   },
   {
     "id": "VIZ-15",
@@ -132,7 +146,8 @@
     "body": "SUV",
     "gear": "Manual",
     "rate": 2550,
-    "image": "viz-15"
+    "image": "viz-15",
+    "fuel": "Petrol"
   },
   {
     "id": "VIZ-16",
@@ -141,7 +156,8 @@
     "body": "SUV",
     "gear": "Automatic",
     "rate": 4550,
-    "image": "viz-16"
+    "image": "viz-16",
+    "fuel": "Diesel"
   },
   {
     "id": "VIZ-17",
@@ -150,7 +166,8 @@
     "body": "SUV",
     "gear": "Automatic",
     "rate": 4950,
-    "image": "viz-17"
+    "image": "viz-17",
+    "fuel": "Diesel"
   },
   {
     "id": "VIZ-18",
@@ -159,7 +176,8 @@
     "body": "Hatchback",
     "gear": "Manual",
     "rate": 2400,
-    "image": "viz-18"
+    "image": "viz-18",
+    "fuel": "Petrol"
   },
   {
     "id": "VIZ-19",
@@ -168,7 +186,8 @@
     "body": "SUV",
     "gear": "Manual",
     "rate": 4500,
-    "image": "viz-19"
+    "image": "viz-19",
+    "fuel": "Diesel"
   },
   {
     "id": "VIZ-20",
@@ -177,7 +196,8 @@
     "body": "SUV",
     "gear": "Manual",
     "rate": 4400,
-    "image": "viz-20"
+    "image": "viz-20",
+    "fuel": "Diesel"
   },
   {
     "id": "VIZ-21",
@@ -186,7 +206,8 @@
     "body": "SUV",
     "gear": "Automatic",
     "rate": 4850,
-    "image": "viz-21"
+    "image": "viz-21",
+    "fuel": "Diesel"
   },
   {
     "id": "VIZ-22",
@@ -195,7 +216,8 @@
     "body": "SUV",
     "gear": "Automatic",
     "rate": 4000,
-    "image": "viz-22"
+    "image": "viz-22",
+    "fuel": "Petrol"
   },
   {
     "id": "VIZ-23",
@@ -204,7 +226,8 @@
     "body": "SUV",
     "gear": "Automatic",
     "rate": 3300,
-    "image": "viz-23"
+    "image": "viz-23",
+    "fuel": "Petrol"
   },
   {
     "id": "VIZ-24",
@@ -213,7 +236,8 @@
     "body": "MPV",
     "gear": "Manual",
     "rate": 3750,
-    "image": "viz-24"
+    "image": "viz-24",
+    "fuel": "Petrol"
   },
   {
     "id": "VIZ-25",
@@ -222,7 +246,8 @@
     "body": "MPV",
     "gear": "Automatic",
     "rate": 4900,
-    "image": "viz-25"
+    "image": "viz-25",
+    "fuel": "Petrol"
   },
   {
     "id": "VIZ-26",
@@ -231,7 +256,8 @@
     "body": "SUV",
     "gear": "Automatic",
     "rate": 6800,
-    "image": "viz-26"
+    "image": "viz-26",
+    "fuel": "Diesel"
   },
   {
     "id": "VIZ-27",
@@ -240,7 +266,8 @@
     "body": "Sedan",
     "gear": "Automatic",
     "rate": 3450,
-    "image": "viz-27"
+    "image": "viz-27",
+    "fuel": "Petrol"
   },
   {
     "id": "VIZ-28",
@@ -249,7 +276,8 @@
     "body": "Sedan",
     "gear": "Manual",
     "rate": 2600,
-    "image": "viz-28"
+    "image": "viz-28",
+    "fuel": "Petrol"
   },
   {
     "id": "VIZ-29",
@@ -258,7 +286,8 @@
     "body": "SUV",
     "gear": "Automatic",
     "rate": 3650,
-    "image": "viz-29"
+    "image": "viz-29",
+    "fuel": "Petrol"
   },
   {
     "id": "VIZ-30",
@@ -267,6 +296,7 @@
     "body": "Sedan",
     "gear": "Automatic",
     "rate": 3550,
-    "image": "viz-30"
+    "image": "viz-30",
+    "fuel": "Petrol"
   }
 ]

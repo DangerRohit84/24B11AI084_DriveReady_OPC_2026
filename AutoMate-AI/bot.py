@@ -148,8 +148,6 @@ def route(db, chat, owner, update_id, message, send, sheet, mail):
         rows = quotes(db, city, start, end)
         return "\n".join(f"{r['id']} {r['model']}: INR {r['total']} base hire" for r in rows) or "No available cars."
     if command == "/rent":
-        if owner <= 0:
-            return "The rental owner is setting up approvals. Please check back before submitting."
         alias, car, start, end = [v.strip() for v in args.split("|")]
         existing = db.execute("SELECT booking FROM telegram_requests WHERE update_id=?", (update_id,)).fetchone()
         if existing:
@@ -165,7 +163,7 @@ def route(db, chat, owner, update_id, message, send, sheet, mail):
         total = db.execute("SELECT total FROM requests WHERE id=?", (number,)).fetchone()[0]
         contact = db.execute("SELECT phone FROM renter_contacts WHERE chat=?", (chat,)).fetchone()
         phone = f" Contact: {contact[0]}." if contact else ""
-        if owner:
+        if owner > 0:
             send(owner, f"#{number}: {alias}, {car}, {start} to {end}, INR {total} base.{phone} /approve {number} or /decline {number}")
         with db:
             db.execute("DELETE FROM rental_drafts WHERE chat=?", (chat,))

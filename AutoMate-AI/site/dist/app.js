@@ -24,7 +24,7 @@ function detail(c){
   selected=c;
   const d=days(), base=d*c.rate;
   const el=$('vehicle');
-  el.innerHTML='<img src="photos/'+c.image+'.jpg" alt="'+c.model+' reference photo"><div class="vehicle-heading"><small>'+c.brand+'</small><h2>'+c.model+'</h2><p>'+c.gear+' · '+c.body+' · Vizag · '+money(c.rate)+'/day</p></div><h3>Condition & known issues</h3><p>Inspection pending. Exterior damage, interior wear, tyres, odometer and service history have not been reported for this demo car. Ask the owner for dated photos and an inspection at pickup.</p><h3>Your trip</h3><p>'+(d?$('start').value.replace('T',' ')+' to '+$('end').value.replace('T',' ')+' IST<br>'+d+' billable day(s) · '+money(base)+' base hire · '+(120*d)+' km included.<br>Refundable deposit ₹2,000 · '+money(base+2000)+' at pickup.':'Select a future pickup and a later return.')+'</p><p>Extra distance ₹10/km. Renter pays fuel and tolls.</p>';
+  el.innerHTML='<img src="photos/'+c.image+'.jpg" alt="'+c.model+' reference photo"><div class="vehicle-heading"><small>'+c.brand+'</small><h2>'+c.model+'</h2><p>'+c.gear+' · '+c.body+' · '+c.fuel+' · Vizag · '+money(c.rate)+'/day</p></div><h3>Condition & known issues</h3><p>Inspection pending. Exterior damage, interior wear, tyres, odometer and service history have not been reported for this demo car. Ask the owner for dated photos and an inspection at pickup.</p><h3>Your trip</h3><p>'+(d?$('start').value.replace('T',' ')+' to '+$('end').value.replace('T',' ')+' IST<br>'+d+' billable day(s) · '+money(base)+' base hire · '+(120*d)+' km included.<br>Refundable deposit ₹2,000 · '+money(base+2000)+' at pickup.':'Select a future pickup and a later return.')+'</p><p>Extra distance ₹10/km. Renter pays fuel and tolls.</p>';
   if(d){
     const form=document.createElement('form');
     form.className='request-form';
@@ -59,10 +59,10 @@ function bubble(text,kind=''){const p=document.createElement('p');p.className='b
 function prompts(items){$('suggestions').replaceChildren();for(const t of items){const b=document.createElement('button');b.textContent=t;b.onclick=()=>answer(t);$('suggestions').append(b);}}
 function chat(greeting){$('chat').showModal();if(greeting||!$('messages').children.length)bubble(greeting||'Where would you like to start? I can compare cars, explain a rate or help check a trip.');prompts(['Check availability','Compare cars','Car condition','Book a car']);}
 async function answer(text){
-  bubble(text,'user');let q=text.toLowerCase();
+  bubble(text,'user');let q=text.toLowerCase().replace(/[\u2010-\u2015\u2212]/g,'-');
   const words=q.split(/\W+/);
   const shortMatches=cars.filter(x=>words.includes(x.model.split(' ')[0].toLowerCase()));
-  const c=cars.find(x=>q.includes(x.model.toLowerCase())) ||
+  const c=cars.find(x=>q.includes(x.id.toLowerCase())) || cars.find(x=>q.includes(x.model.toLowerCase())) ||
     (words.includes('i10') && cars.find(x=>x.image==='i10')) ||
     (shortMatches.length===1 && shortMatches[0]);
   if(c){selected=c;if(pending){q+=' '+pending;pending='';}}
@@ -82,6 +82,9 @@ async function answer(text){
   }else if(/book/.test(q)){
     if(!selected){pending='book';bubble('Which car would you like for your trip?');prompts(cars.map(x=>x.model));return;}
     $('chat').close();detail(selected);return;
+  }else if(/fuel|petrol|diesel|cng|electric|hybrid/.test(q) && !/deposit|pays?|paid|charge|cost|included|policy|toll/.test(q)){
+    if(!selected){pending='fuel type';bubble('Which car would you like the fuel type for?');prompts(cars.map(x=>x.model));return;}
+    bubble(selected.brand+' '+name+' ('+selected.id+') uses '+selected.fuel.toLowerCase()+' in our demo fleet.');
   }else if(/deposit|fuel|distance|kilomet|allowance/.test(q))bubble('Demo terms: ₹2,000 refundable deposit, 120 km per billable day and ₹10 for each extra kilometre. Fuel and tolls are paid separately.');
   else if(/rate|price|cost|budget/.test(q)){
     if(!selected){pending='price';bubble('Which model would you like a quote for?');prompts(cars.map(x=>x.model));return;}
