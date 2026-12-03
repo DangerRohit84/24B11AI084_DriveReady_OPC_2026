@@ -5,7 +5,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "AutoMate-AI"))
 from bot import choices, route, setup
-from rentals import IST, connect
+from rentals import IST, connect, request
 
 
 def main():
@@ -47,6 +47,12 @@ def main():
     stamp = lambda value: value.replace("-", "").replace(" ", "").replace(":", "")
     assert "unavailable" in run(5, 30, f"/start trip_VIZ-01_{stamp(pickup)}_{stamp(dropoff)}")
     assert "4700" in run(5, 31, f"/start trip_VIZ-02_{stamp(pickup)}_{stamp(dropoff)}")
+    web_id = request(db, "Web renter", "VIZ-02", pickup, dropoff, web=("demo-browser", "demo-submit"))
+    assert "Web renter" in run(1, 32, "/pending")
+    assert "Owner access required" in run(2, 33, "/pending")
+    assert "approved" in run(1, 34, f"/approve {web_id}")
+    assert rows == [1, web_id]
+    assert "VIZ-02" not in run(3, 35, "/quote Vizag | " + dates)
     db.close()
     print("Verified owner approval, decline, calendar exclusion and delivery routing.")
 

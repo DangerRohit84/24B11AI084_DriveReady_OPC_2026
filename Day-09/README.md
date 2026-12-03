@@ -8,7 +8,7 @@ It simulates two renters and an owner. External deliveries are captured locally.
 
 ## Live setup
 
-The website transfers the selected model and dates to the bot. Telegram also
+The local website submits requests directly to the shared calendar. Telegram
 offers day and hour buttons, a next-week option, and an optional contact-sharing
 button. The bot verifies the Telegram contact belongs to the sender.
 
@@ -51,3 +51,12 @@ notifies the renter, writes the Rentals row and emails the owner. A decline
 only notifies the renter. Repeat the same approval command to retry unfinished
 deliveries. A network failure after Gmail accepts a message can produce a
 duplicate on retry. The /promo command returns a draft in the owner's chat.
+
+### Website exercise
+
+Start `python AutoMate-AI/web.py` from the repository root and visit
+`http://127.0.0.1:8765`. Choose dates, request a car and open **My bookings**.
+The Telegram owner can enter `/pending` and approve the displayed request ID.
+Open **My bookings** again to see the decision. Search Telegram for the same
+car and dates to see how approval changes both channels. The offline walkthrough
+also checks this using a temporary in-memory calendar and simulated deliveries.
