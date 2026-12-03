@@ -60,3 +60,12 @@ The Telegram owner can enter `/pending` and approve the displayed request ID.
 Open **My bookings** again to see the decision. Search Telegram for the same
 car and dates to see how approval changes both channels. The offline walkthrough
 also checks this using a temporary in-memory calendar and simulated deliveries.
+
+### Owner review exercise
+
+Start `python AutoMate-AI/admin.py` and sign in at `http://127.0.0.1:8766/`
+with the key from `AutoMate-AI/local/admin-key.txt`. Review a demo booking
+under **Awaiting review**, approve it, and check **Approved**. Set up the
+Rentals worksheet using the portal instructions, choose **Check connection**
+and retry any earlier approvals under **Awaiting Sheets sync**. The same
+booking ID should appear just once in column A.
