@@ -99,8 +99,13 @@ function bubble(text,kind=''){
 }
 function prompts(items){$('suggestions').replaceChildren();for(const t of items){const b=document.createElement('button');b.textContent=t;b.onclick=()=>answer(t);$('suggestions').append(b);}}
 function chat(greeting){$('chat').showModal();if(greeting||!$('messages').children.length)bubble(greeting||'Where would you like to start? I can compare cars, explain a rate or help check a trip.');prompts(['Check availability','Compare cars','Car condition','Book a car']);}
-let inlineBooking=null;
-function chatCarCards(rows,checked=false,scope=null){
+let inlineBooking=null, comparisonPanel=null;
+function clearComparison(){if(comparisonPanel){comparisonPanel.remove();comparisonPanel=null;}}
+function chatTrip(){const f=inlineBooking?.querySelector('form')?.elements;return {pickup:f?.pickup.value||$('start').value,dropoff:f?.dropoff.value||$('end').value};}
+function tripDays(t){const a=ist(t.pickup),b=ist(t.dropoff);return a>Date.now()&&b>a?Math.ceil((b-a)/86400000):0;}
+function chatCarCards(rows,checked=false,scope=null,summary=""){
+  clearComparison();const panel=document.createElement('section');panel.className='chat-comparison';comparisonPanel=panel;
+  if(summary){const intro=document.createElement('p');intro.className='comparison-summary';intro.textContent=summary;panel.append(intro);}
   const grid=document.createElement('div');grid.className='chat-car-grid';
   const candidates=scope|| (checked?cars:rows.map(row=>cars.find(c=>c.id===row.id)).filter(Boolean));
   const more=document.createElement('button');more.type='button';more.className='chat-more';
@@ -108,36 +113,38 @@ function chatCarCards(rows,checked=false,scope=null){
   function showBatch(){
   for(const car of candidates.slice(shown,shown+6)){
     const unavailable=checked&&!rows.some(row=>row.id===car.id);
-    const b=document.createElement('button');b.type='button';b.className='chat-car';
+    const b=document.createElement('article');b.className='chat-car';b.dataset.vehicle=car.id;
     const img=document.createElement('img');img.src='photos/'+car.image+'.jpg';img.alt=car.model+' reference photo';
     const label=document.createElement('strong');label.textContent=car.model;
     const rate=document.createElement('span');const quote=rows.find(r=>r.id===car.id);rate.textContent=checked&&quote?money(quote.total)+' base hire':money(car.rate)+'/day';
     const specs=document.createElement('span');specs.className='chat-car-specs';specs.textContent=car.fuel+' / '+car.gear;
     const pickup=document.createElement('span');pickup.className='chat-car-total';pickup.textContent=checked&&quote?money(quote.total+2000)+' at pickup':'';
-    const action=document.createElement('span');action.className='chat-car-action';action.textContent=unavailable?'Not available':'Book this car';
-    if(unavailable){b.disabled=true;b.classList.add('reserved-car');const frame=document.createElement('div');frame.className='reserved-photo';const mark=document.createElement('span');mark.className='reserved-label';mark.textContent='NOT AVAILABLE';frame.append(img,mark);b.append(frame,label,specs,rate,pickup,action);}else{b.append(img,label,specs,rate,pickup,action);b.onclick=()=>inlineBook(car);}grid.append(b);
+    const action=document.createElement('button');action.type='button';action.className='chat-car-action';action.textContent=unavailable?'Not available':'Book this car';
+    if(unavailable){action.disabled=true;b.classList.add('reserved-car');const frame=document.createElement('div');frame.className='reserved-photo';const mark=document.createElement('span');mark.className='reserved-label';mark.textContent='NOT AVAILABLE';frame.append(img,mark);b.append(frame,label,specs,rate,pickup,action);}else{b.append(img,label,specs,rate,pickup,action);action.onclick=()=>inlineBook(car);img.onclick=()=>inlineBook(car);img.classList.add('chat-bookable-photo');}grid.append(b);
   }
   shown=Math.min(shown+6,candidates.length);more.hidden=shown>=candidates.length;more.textContent='Show more cars ('+(candidates.length-shown)+')';
   }
-  more.onclick=showBatch;showBatch();$('messages').append(grid,more);grid.scrollIntoView({block:'nearest'});
+  more.onclick=showBatch;showBatch();panel.append(grid,more);$('messages').append(panel);if(inlineBooking)$('messages').append(inlineBooking);panel.scrollIntoView({block:'nearest'});
 }
 async function chooseChatCar(){
-  if(!days()){bubble('Choose a car below, then set your rental dates inside this chat.');chatCarCards(cars);return;}
-  try{const rows=await api('quote',{pickup:$('start').value,dropoff:$('end').value});bubble(rows.length?'Choose an available car below.':'No cars available for the selected dates. Choose another trip window.');chatCarCards(rows,true);}
+  const t=chatTrip();
+  if(!tripDays(t)){chatCarCards(cars,false,null,'Choose a car, then set your dates inside the chat.');return;}
+  try{const rows=await api('quote',t);chatCarCards(rows,true,null,rows.length+' of '+cars.length+' cars available for your dates.');}
   catch(error){bubble(error.message);}
 }
 function inlineBook(car){
-  selected=car;
   if(inlineBooking?.dataset.busy==='true')return;
+  if(inlineBooking?.dataset.vehicle===car.id){inlineBooking.scrollIntoView({block:'nearest'});return;}
+  const prior=chatTrip();selected=car;
   if(inlineBooking)inlineBooking.remove();
-  const panel=document.createElement('section');panel.className='chat-booking';inlineBooking=panel;
+  const panel=document.createElement('section');panel.className='chat-booking';panel.dataset.vehicle=car.id;inlineBooking=panel;
   const head=document.createElement('div');head.className='chat-booking-head';
   const photo=document.createElement('img');photo.src='photos/'+car.image+'.jpg';photo.alt=car.model+' reference photo';
   const heading=document.createElement('div');const title=document.createElement('h3');title.textContent=car.brand+' '+car.model;const sub=document.createElement('p');sub.textContent=car.id+' / '+money(car.rate)+'/day / '+car.gear;heading.append(title,sub);head.append(photo,heading);panel.append(head);
   const form=document.createElement('form');form.className='request-form chat-request-form';
   form.innerHTML='<div class="chat-dates"><label>Pickup (IST)<input name="pickup" type="datetime-local" required></label><label>Return (IST)<input name="dropoff" type="datetime-local" required></label></div><p class="chat-quote" aria-live="polite"></p><label>Your name or alias<input name="alias" autocomplete="given-name" maxlength="80" required></label><label>Mobile number<input name="phone" type="tel" autocomplete="tel" maxlength="32" placeholder="+91" required></label><small>Your number is shared with the rental owner for pickup arrangements.</small><button class="dark" type="submit">Request this car</button><button class="chat-back" type="button">Choose another car</button><p class="chat-result" role="status"></p>';
   const f=form.elements, button=form.querySelector('[type=submit]'), note=form.querySelector('.chat-result'), quote=form.querySelector('.chat-quote');
-  f.pickup.value=$('start').value;f.dropoff.value=$('end').value;
+  f.pickup.value=prior.pickup;f.dropoff.value=prior.dropoff;
   let token=crypto.randomUUID(),version=0;
   async function refresh(){
     const v=++version;button.disabled=true;quote.textContent='Checking availability...';
@@ -148,14 +155,14 @@ function inlineBook(car){
       quote.textContent=money(match.total)+' base hire | '+(120*d)+' km included | '+money(2000)+' refundable deposit | '+money(match.total+2000)+' at pickup. Fuel and tolls separate.';button.disabled=false;
     }catch(error){if(v===version)quote.textContent=error.message;}
   }
-  f.pickup.onchange=f.dropoff.onchange=()=>{token=crypto.randomUUID();refresh();};
+  f.pickup.onchange=f.dropoff.onchange=()=>{token=crypto.randomUUID();clearComparison();refresh();};
   form.querySelector('.chat-back').onclick=()=>{if(panel.dataset.busy==='true')return;panel.remove();inlineBooking=null;chooseChatCar();};
   form.onsubmit=async e=>{
     e.preventDefault();if(button.disabled||panel.dataset.busy==='true')return;
     const trip={pickup:f.pickup.value,dropoff:f.dropoff.value};panel.dataset.busy='true';button.disabled=true;note.textContent='Submitting for owner review...';
     for(const input of form.querySelectorAll('input'))input.disabled=true;
     try{await sessionReady();const receipt=await api('book',{...trip,vehicle:car.id,alias:f.alias.value,phone:f.phone.value,token});
-      panel.dataset.busy='false';inlineBooking=null;
+      panel.dataset.busy='false';inlineBooking=null;clearComparison();
       panel.replaceChildren(head);const result=document.createElement('p');result.className='chat-success';result.textContent='Request #'+receipt.id+' submitted. Awaiting owner approval.';panel.append(result);
       const history=document.createElement('button');history.className='dark';history.type='button';history.textContent='View my bookings';history.onclick=async()=>{$('chat').close();await $('history').onclick();};panel.append(history);
       bubble('Your request has been submitted for owner review. I can still help with rental questions.');prompts(['Trip price','Deposit & fuel','Car condition']);
@@ -167,35 +174,39 @@ function inlineBook(car){
 let previousExchange='', replying=false;
 async function answer(text){
   if(replying)return;
-  bubble(text,'user');
+  const duplicate=/^(compare cars|check availability|book a car)$/i.test(text.trim());
+  if(!duplicate||!comparisonPanel&&!inlineBooking)bubble(text,'user');
   const q=text.toLowerCase().replace(/[\u2010-\u2015\u2212]/g,'-');
   const named=cars.filter(c=>q.includes(c.id.toLowerCase())||q.includes(c.model.toLowerCase()));
-  if(named.length===1)selected=named[0];
+  const isBooking=/^(?:please\s+)?(?:i (?:want|would like) to\s+)?(?:book|reserve|rent)(?:\s|$)/.test(q) && !q.includes('?');
+  if(named.length===1&&!inlineBooking)selected=named[0];
   if(/^(?:please\s+)?(?:i (?:want|would like) to\s+)?(?:book|reserve|rent)(?:\s|$)/.test(q) && !q.includes('?')){
-    if(named.length>1||!selected){await chooseChatCar();return;}
-    inlineBook(selected);return;
+    replying=true;try{if(named.length>1||!selected){await chooseChatCar();return;}
+    inlineBook(named[0]||selected);return;}finally{replying=false;}
   }
   replying=true;$('chatForm').querySelector('button').disabled=true;
   try{
-    const data={question:text,vehicle:selected?.id||'',pickup:$('start').value,dropoff:$('end').value,context:previousExchange};
+    const data={question:text,vehicle:selected?.id||'',...chatTrip(),context:previousExchange};
     if(q==='check availability'){
+      if(!tripDays(data)){bubble('Choose future pickup and return dates first.');return;}
       const rows=await api('quote',{pickup:data.pickup,dropoff:data.dropoff});
-      bubble(rows.length?rows.length+' of '+cars.length+' cars available for your selected dates. Prices include base hire; the pickup amount includes the refundable deposit.':'No cars are available for the selected dates. Change your trip dates.');
-      chatCarCards(rows,true);prompts(['Compare cars','Book a car']);return;
+      chatCarCards(rows,true,null,rows.length+' of '+cars.length+' cars available for your selected dates. Pickup price includes the refundable deposit.');prompts(['Compare cars','Book a car']);return;
     }
     const comparison=/\b(compare|comparison|versus|vs\.?|list all|show all|all cars|fleet prices)\b/.test(q)&&!/\b(cancel|refund|insurance|condition|damage|mileage|safety)\b/.test(q);
     if(comparison){
       let scope=named.length>1?named:cars;
+      const focused=q==='compare cars'&&selected;
+      if(focused)scope=[selected,...cars.filter(c=>c.id!==selected.id&&c.body===selected.body).sort((a,b)=>Math.abs(a.rate-selected.rate)-Math.abs(b.rate-selected.rate)).slice(0,3)];
       const body=['suv','hatchback','sedan','mpv'].find(v=>new RegExp('\\b'+v+'s?\\b').test(q));
       if(body&&named.length<2)scope=scope.filter(c=>c.body.toLowerCase()===body);
       for(const spec of ['diesel','petrol','automatic','manual'])if(new RegExp('\\b'+spec+'\\b').test(q)&&named.length<2)scope=scope.filter(c=>[c.gear.toLowerCase(),c.fuel.toLowerCase()].includes(spec));
       if(!scope.length){bubble('No cars match those filters. Try a different type or transmission.');return;}
-      if(days()){
+      const d=tripDays(data);
+      if(d){
         const rows=await api('quote',{pickup:data.pickup,dropoff:data.dropoff});const count=scope.filter(c=>rows.some(r=>r.id===c.id)).length;
-        bubble('**'+count+' of '+scope.length+' cars available** for the selected '+days()+'-day trip.\n'+data.pickup.replace('T',' ')+' to '+data.dropoff.replace('T',' ')+' IST.\nRefundable deposit: '+money(2000)+'. '+120*days()+' km included; extra distance '+money(10)+'/km. Fuel and tolls separate.');
-        chatCarCards(rows,true,scope);
-      }else{bubble('**Compare '+scope.length+' cars** by daily rate. Select future dates to check availability and trip pricing.');chatCarCards(scope,false,scope);}
-      previousExchange=text.slice(0,250)+' | Compared '+scope.length+' cars using the fleet calendar.';prompts(['Check availability','Book a car','Deposit & fuel']);return;
+        chatCarCards(rows,true,scope,(focused?'Similar cars to '+selected.model+' ? ':'')+count+' of '+scope.length+' available for '+d+' day(s). '+data.pickup.replace('T',' ')+' to '+data.dropoff.replace('T',' ')+' IST. Deposit '+money(2000)+' refundable; '+120*d+' km included. Fuel and tolls separate.');
+      }else{chatCarCards(scope,false,scope,'Compare '+scope.length+' cars by daily rate. Select future dates for availability.');}
+      previousExchange=text.slice(0,250)+' | Compared '+scope.length+' cars using the fleet calendar.';prompts(['Check availability','Book a car','Show all cars','Deposit & fuel']);return;
     }
     const result=await api('ask',data);
     bubble(result.answer);
