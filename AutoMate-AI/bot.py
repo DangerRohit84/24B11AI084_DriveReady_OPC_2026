@@ -80,8 +80,32 @@ def renter_advice(db, chat, question, draft):
     return reply[:3990]
 
 
+def open_booking_notice(db, chat, phone=None):
+    rows = db.execute("""SELECT id,vehicle,status,chat FROM booking_history
+        WHERE status IN ('pending','approved') AND (chat=? OR phone=?)
+        ORDER BY id DESC""", (chat, phone)).fetchall()
+    if not rows:
+        return None
+    lines = ["You already have an open booking. Only one rental request is allowed at a time."]
+    for row in rows:
+        if row["chat"] != chat:
+            lines.append("An open request is linked to the supplied mobile number. Check the original booking channel or contact the owner.")
+            continue
+        if row["status"] == "pending":
+            action = "Wait for the owner to review or ask the owner to decline it."
+        else:
+            action = "After handing back the car, select Return car in My bookings."
+        lines.append(f"#{row['id']} {row['vehicle']} - {row['status']}. {action}")
+    lines.append("Tap My bookings to view your Telegram booking history.")
+    return "\n".join(lines)
+
+
 def route(db, chat, owner, update_id, message, send, sheet, mail):
     command, _, args = message.strip().partition(" ")
+    if (command == "Book" and args) or (command == "/start" and args.startswith("trip_")):
+        notice = open_booking_notice(db, chat)
+        if notice:
+            return notice
     if command == "/start" and args.startswith("trip_"):
         _, vehicle, pickup, dropoff = args.split("_")
         start, end = [datetime.strptime(v,"%Y%m%d%H%M").strftime("%Y-%m-%d %H:%M") for v in (pickup,dropoff)]
@@ -181,6 +205,13 @@ def route(db, chat, owner, update_id, message, send, sheet, mail):
             number = existing[0]
         else:
             contact = db.execute("SELECT phone FROM renter_contacts WHERE chat=?", (chat,)).fetchone()
+            notice = open_booking_notice(db, chat, mobile_number(contact[0]) if contact else None)
+            if notice:
+                with db:
+                    db.execute("DELETE FROM rental_drafts WHERE chat=?", (chat,))
+                    db.execute("DELETE FROM date_picker WHERE chat=?", (chat,))
+                    db.execute("DELETE FROM renter_contacts WHERE chat=?", (chat,))
+                return notice
             if not contact:
                 window(start, end)
                 with db:
