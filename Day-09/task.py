@@ -23,7 +23,9 @@ def main():
     dates = f"{start:%Y-%m-%d} 18:00 | {start + timedelta(days=2):%Y-%m-%d} 18:00"
     assert "4200" in run(2, 1, "/quote Vizag | " + dates)
     assert "2100/day" in run(2, 10, "Browse cars")
-    button = choices(db, 2, "Browse cars")["keyboard"][0][0]
+    buttons = choices(db, 2, "Browse cars")["keyboard"]
+    assert "Fortuner" in buttons[0][0]
+    button = next(row[0] for row in buttons if "VIZ-01" in row[0])
     assert "VIZ-30" in run(3, 40, "/rates")
     run(2, 11, button)
     pickup, dropoff = dates.split(" | ")
@@ -59,6 +61,9 @@ def main():
     assert "approved" in run(1, 34, f"/approve {web_id}")
     assert rows == [1, web_id]
     assert "VIZ-02" not in run(3, 35, "/quote Vizag | " + dates)
+    assert "Return car #1" in [r[0] for r in choices(db, 2, "My bookings")["keyboard"]]
+    assert "returned" in run(2, 41, "Return car #1")
+    assert "returned" in run(2, 42, "My bookings")
     db.close()
     print("Verified owner approval, decline, calendar exclusion and delivery routing.")
 
